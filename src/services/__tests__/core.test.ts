@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BUILTIN_BACKGROUNDS,
+  formatBackgroundLabel,
+  lookupBackgroundDescription,
+} from '../../data/backgroundDescriptions';
+import {
+  getBookNameByNumber,
+  getBookNumberByName,
+  getCanonicalBooks,
+  getChapterCountForBook,
+  getVerseCountForChapter,
+} from '../../data/books';
+import { RVR1960_PSALM_SUPERSCRIPTIONS } from '../../data/rvr1960Superscriptions';
+import { PRESET_COLORS } from '../../types/verse';
+import { cleanVerseText, parseReference } from '../bibleApi';
+import {
+  computeWcagContrastRatio,
+  describeColorName,
+  luminanceForHex,
+  suggestSafestTextColor,
+  worstCaseCvdContrast,
+} from '../contrast';
+import { injectPngDescription } from '../pngMetadata';
+import { composeShareText } from '../shareService';
+
+describe('Book mapping and reference parsing', () => {
+  it('resolves all 66 canonical books in pt, en, and es', () => {
+    expect(getCanonicalBooks('pt')).toHaveLength(66);
+    expect(getCanonicalBooks('en')).toHaveLength(66);
+    expect(getCanonicalBooks('es')).toHaveLength(66);
+    expect(getBookNumberByName('João', 'pt')).toBe(43);
+    expect(getBookNumberByName('Joao', 'pt')).toBe(43);
+    expect(getBookNumberByName('Salmos', 'pt')).toBe(19);
+    expect(getBookNumberByName('Apocalipsis', 'es')).toBe(66);
+    expect(getBookNameByNumber(19, 'en')).toBe('Psalms');
+    expect(getChapterCountForBook('Psalms', 'en')).toBe(150);
+    expect(getVerseCountForChapter('Psalms', 119, 'en')).toBe(176);
+  });
+
+  it('parses single verses, ranges, and numbered books across languages', () => {
+    expect(parseReference('1 Coríntios 13:4-7', 'pt')).toEqual({
+      bookName: '1 Coríntios',
+      bookNr: 46,
+      chapter: 13,
+      startVerse: 4,
+      endVerse: 7,
+    });
+    expect(parseReference('John 3:16', 'en')).toEqual({
+      bookName: 'John',
+      bookNr: 43,
+      chapter: 3,
+      startVerse: 16,
+      endVerse: 16,
+    });
+    expect(parseReference('1 Juan 4:8', 'es')).toEqual({
+      bookName: '1 Juan',
+      bookNr: 62,
+      chapter: 4,
+      startVerse: 8,
+      endVerse: 8,
+    });
+  });
+
+  it('cleans upstream HTML/Strong tags and preserves RVR1960 superscriptions', () => {
+    const cleaned = cleanVerseText('El <sup>a</sup>Señor es mi <S>123</S>pastor [1].');
+    expect(cleaned).toBe('El Señor es mi pastor .');
+    expect(RVR1960_PSALM_SUPERSCRIPTIONS[23]).toContain('Salmo de David');
+  });
+});
+
+describe('Background descriptions and labels', () => {
+  it('pins default.png first and includes trilingual descriptions for all 34 backgrounds', () => {
+    expect(BUILTIN_BACKGROUNDS).toHaveLength(34);
+    expect(BUILTIN_BACKGROUNDS[0]).toBe('default.png');
+
+    for (const file of BUILTIN_BACKGROUNDS) {
+      expect(lookupBackgroundDescription('en', file)).toBeTruthy();
+      expect(lookupBackgroundDescription('pt-BR', file)).toBeTruthy();
+      expect(lookupBackgroundDescription('es', file)).toBeTruthy();
+      expect(formatBackgroundLabel(file).length).toBeGreaterThan(0);
+    }
+    expect(formatBackgroundLabel('Sea and boat.jpg')).toBe('Sea And Boat');
+    expect(formatBackgroundLabel('path1.jpg')).toBe('Path 1');
+  });
+});
+
+describe('Accessibility contrast and share payload', () => {
+  it('calculates WCAG contrast and chooses safest CVD text color', () => {
+    const blackWhite = computeWcagContrastRatio(
+      luminanceForHex('#FFFFFF'),
+      luminanceForHex('#000000'),
+    );
+    expect(blackWhite).toBeCloseTo(21, 0);
+
+    const onDark = suggestSafestTextColor(PRESET_COLORS, 0.05);
+    expect(onDark.entry.hex).toBe('#FFFFFF');
+    expect(onDark.guaranteedRatio).toBeGreaterThan(10);
+
+    const onLight = suggestSafestTextColor(PRESET_COLORS, 0.9);
+    expect(onLight.entry.hex).toBe('#000000');
+
+    const cvd = worstCaseCvdContrast('#FFFFFF', 0.1);
+    expect(cvd.minRatio).toBeGreaterThanOrEqual(7.0);
+    expect(describeColorName('#0D2B52', 'en')).toContain('Blue');
+  });
+
+  it('always includes both Alt-Text and Caption in composeShareText', () => {
+    const payload = composeShareText({
+      altText: 'Mountain sunrise. Text on image: "The Lord is my shepherd" — Psalm 23:1.',
+      caption: '📖 Psalm 23:1\n\n"The Lord is my shepherd"',
+    });
+    expect(payload).toContain('Alt-Text:');
+    expect(payload).toContain('Mountain sunrise');
+    expect(payload).toContain('📖 Psalm 23:1');
+  });
+
+  it('injects UTF-8 PNG Description iTXt chunk before IEND', () => {
+    // Minimal fake PNG header + IEND chunk
+    const header = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]);
+    const out = injectPngDescription(header, 'Accessible verse card alt text');
+    const ascii = new TextDecoder().decode(out);
+    expect(ascii).toContain('iTXtDescription');
+    expect(ascii).toContain('Accessible verse card alt text');
+    expect(ascii.endsWith('IEND\ufffdB`\ufffd') || out.slice(-8)[0] === 0x49).toBe(true);
+  });
+});

@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #F7F9FC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EDF2FA;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --border-subtle: #D8E1EE;
+  --accent-primary: #284B8C;
+  --accent-primary-hover: #1E3A6F;
+  --accent-text: #FFFFFF;
+  --status-pass-bg: #DCFCE7;
+  --status-pass-text: #166534;
+  --status-warn-bg: #FEF3C7;
+  --status-warn-text: #92400E;
+  --status-fail-bg: #FEE2E2;
+  --status-fail-text: #991B1B;
+}
+
+.dark {
+  --bg-page: #0B1120;
+  --bg-surface: #131C31;
+  --bg-subtle: #1D2944;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --border-subtle: #283655;
+  --accent-primary: #6D9BFF;
+  --accent-primary-hover: #8BB0FF;
+  --accent-text: #0B1120;
+  --status-pass-bg: #14532D;
+  --status-pass-text: #BBF7D0;
+  --status-warn-bg: #78350F;
+  --status-warn-text: #FDE68A;
+  --status-fail-bg: #7F1D1D;
+  --status-fail-text: #FECACA;
+}
+
+.high-contrast:not(.dark) {
+  --bg-page: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --text-primary: #000000;
+  --text-secondary: #1E293B;
+  --border-subtle: #0F172A;
+  --accent-primary: #002D72;
+  --accent-primary-hover: #001B47;
+  --accent-text: #FFFFFF;
+}
+
+.high-contrast.dark {
+  --bg-page: #000000;
+  --bg-surface: #0A0A0A;
+  --bg-subtle: #171717;
+  --text-primary: #FFFFFF;
+  --text-secondary: #E2E8F0;
+  --border-subtle: #FFFFFF;
+  --accent-primary: #93C5FD;
+  --accent-primary-hover: #BFDBFE;
+  --accent-text: #000000;
+}
+
+/* Color-blind friendly status palette (Blue/Amber instead of Green/Red) */
+.cvd-friendly:not(.dark) {
+  --status-pass-bg: #DBEAFE;
+  --status-pass-text: #1E40AF;
+  --status-fail-bg: #FFEDD5;
+  --status-fail-text: #9A3412;
+}
+
+.cvd-friendly.dark {
+  --status-pass-bg: #1E3A8A;
+  --status-pass-text: #BFDBFE;
+  --status-fail-bg: #7C2D12;
+  --status-fail-text: #FED7AA;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'AtkinsonHyperlegible', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: contain;
+}
+
+/* iOS Safe Area Insets */
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top, 0px), 0px);
+}
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
+}
+.px-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Focus visibility for keyboard & Switch Control */
+:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* Smooth range sliders sized for mobile touch targets */
+input[type="range"] {
+  accent-color: var(--accent-primary);
+}

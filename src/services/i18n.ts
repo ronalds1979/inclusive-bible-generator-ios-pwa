@@ -1,0 +1,240 @@
+import enLocale from '../locales/en.json';
+import ptBrLocale from '../locales/pt-BR.json';
+import esLocale from '../locales/es.json';
+import type { UiLang } from '../types/verse';
+
+export const MAX_VERSE_CHARS = 5000;
+export const MAX_REFERENCE_CHARS = 100;
+export const MAX_CUSTOM_DESC_CHARS = 2000;
+
+const UNSAFE_TEXT_RE =
+  // eslint-disable-next-line no-control-regex
+  /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+export function sanitizeText(text: string, maxLength?: number): string {
+  const cleaned = text.replace(UNSAFE_TEXT_RE, '');
+  if (maxLength !== undefined && cleaned.length > maxLength) {
+    return cleaned.slice(0, maxLength);
+  }
+  return cleaned;
+}
+
+const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> = {
+  en: {
+    app_title: 'Inclusive Bible',
+    theme_tooltip: 'Toggle dark mode',
+    accessibility_settings_tooltip: 'Accessibility options',
+    accessibility_settings_title: 'Accessibility Display',
+    preview_card_title: 'Live Preview',
+    collapse_preview_tooltip: 'Collapse preview',
+    text_position_label: 'Vertical text position',
+    center_btn: 'Center',
+    close_btn: 'Close',
+    vision_sim_button: 'Vision Check',
+    vision_sim_dialog_title: 'Vision & Contrast Simulator',
+    vision_sim_dialog_subtitle: 'Preview how readers with color vision differences or low vision experience your card.',
+    contrast_aaa_pass: 'WCAG AAA',
+    contrast_aa_pass: 'WCAG AA',
+    contrast_aa_fail: 'Low Contrast',
+    fetching_verse_text: 'Loading Scripture...',
+    verse_not_found_error: 'Could not load verses right now. Check connection or try another chapter.',
+    all_books_filter: 'All',
+    old_testament_filter: 'OT',
+    new_testament_filter: 'NT',
+    clear_bg_tooltip: 'Reset to default background',
+    install_banner_title: 'Install on your iPhone or iPad',
+    install_banner_ios:
+      'Tap the Share button in Safari, then choose "Add to Home Screen" for full-screen offline reading.',
+    install_banner_action: 'Install App',
+    install_banner_dismiss: 'Dismiss install tip',
+    offline_badge: 'Offline',
+    online_badge: 'Online',
+    offline_ready_chapters: '{count} chapters saved offline',
+    read_chapter_btn: 'Read Chapter',
+    download_book_offline: 'Save Book Offline',
+    book_saved_offline: 'Book saved offline',
+    downloading_book: 'Saving {done}/{total}...',
+    tap_verse_to_use: 'Tap a verse to select it, or tap a second verse for a range',
+    selected_range_label: 'Selected: {ref}',
+    use_selected_verses: 'Use in Card',
+    download_png_btn: 'Download PNG',
+    share_copied_notice: 'PNG ready! Caption & Alt-Text copied to clipboard.',
+    share_fallback_downloaded:
+      'Downloaded PNG and copied Alt-Text + Caption to clipboard.',
+    share_cancelled_notice: 'Share cancelled.',
+    speech_unavailable_msg:
+      'Voice narration is not supported in this browser.',
+    prev_chapter: 'Previous',
+    next_chapter: 'Next',
+    read_bible_title: 'Bible Reader',
+    offline_search_hint: 'Offline mode: searching saved chapters on device.',
+  },
+  'pt-BR': {
+    app_title: 'Bíblia Inclusiva',
+    theme_tooltip: 'Alternar modo escuro',
+    accessibility_settings_tooltip: 'Opções de acessibilidade',
+    accessibility_settings_title: 'Exibição Acessível',
+    preview_card_title: 'Prévia em Tempo Real',
+    collapse_preview_tooltip: 'Recolher prévia',
+    text_position_label: 'Posição vertical do texto',
+    center_btn: 'Centralizar',
+    close_btn: 'Fechar',
+    vision_sim_button: 'Simulador Visual',
+    vision_sim_dialog_title: 'Simulador de Visão e Contraste',
+    vision_sim_dialog_subtitle: 'Veja como pessoas com daltonismo ou baixa visão enxergam o seu card.',
+    contrast_aaa_pass: 'WCAG AAA',
+    contrast_aa_pass: 'WCAG AA',
+    contrast_aa_fail: 'Baixo Contraste',
+    fetching_verse_text: 'Carregando capítulo...',
+    verse_not_found_error: 'Não foi possível carregar este capítulo no momento.',
+    all_books_filter: 'Todos',
+    old_testament_filter: 'AT',
+    new_testament_filter: 'NT',
+    clear_bg_tooltip: 'Voltar para o fundo padrão',
+    install_banner_title: 'Instale no iPhone ou iPad',
+    install_banner_ios:
+      'Toque em Compartilhar no Safari e selecione "Adicionar à Tela de Início" para usar offline em tela cheia.',
+    install_banner_action: 'Instalar App',
+    install_banner_dismiss: 'Dispensar aviso de instalação',
+    offline_badge: 'Offline',
+    online_badge: 'Online',
+    offline_ready_chapters: '{count} capítulos salvos offline',
+    read_chapter_btn: 'Ler Capítulo',
+    download_book_offline: 'Salvar Livro Offline',
+    book_saved_offline: 'Livro salvo offline',
+    downloading_book: 'Salvando {done}/{total}...',
+    tap_verse_to_use: 'Toque em um versículo ou escolha início e fim para selecionar trecho',
+    selected_range_label: 'Selecionado: {ref}',
+    use_selected_verses: 'Usar no Card',
+    download_png_btn: 'Baixar PNG',
+    share_copied_notice:
+      'Imagem pronta! Legenda e Alt-Text copiados para a área de transferência.',
+    share_fallback_downloaded:
+      'PNG baixado e Alt-Text + Legenda copiados para a área de transferência.',
+    share_cancelled_notice: 'Compartilhamento cancelado.',
+    speech_unavailable_msg:
+      'Narração por voz não é suportada neste navegador.',
+    prev_chapter: 'Anterior',
+    next_chapter: 'Próximo',
+    read_bible_title: 'Leitor Bíblico',
+    offline_search_hint: 'Modo offline: buscando nos capítulos salvos no aparelho.',
+  },
+  es: {
+    app_title: 'Biblia Inclusiva',
+    theme_tooltip: 'Cambiar modo oscuro',
+    accessibility_settings_tooltip: 'Opciones de accesibilidad',
+    accessibility_settings_title: 'Pantalla Accesible',
+    preview_card_title: 'Vista Previa',
+    collapse_preview_tooltip: 'Contraer vista previa',
+    text_position_label: 'Posición vertical del texto',
+    center_btn: 'Centrar',
+    close_btn: 'Cerrar',
+    vision_sim_button: 'Simulador Visual',
+    vision_sim_dialog_title: 'Simulador de Visión y Contraste',
+    vision_sim_dialog_subtitle: 'Comprueba cómo ven tu tarjeta personas con daltonismo o baja visión.',
+    contrast_aaa_pass: 'WCAG AAA',
+    contrast_aa_pass: 'WCAG AA',
+    contrast_aa_fail: 'Bajo Contraste',
+    fetching_verse_text: 'Cargando capítulo...',
+    verse_not_found_error: 'No se pudo cargar este capítulo en este momento.',
+    all_books_filter: 'Todos',
+    old_testament_filter: 'AT',
+    new_testament_filter: 'NT',
+    clear_bg_tooltip: 'Volver al fondo predeterminado',
+    install_banner_title: 'Instala en tu iPhone o iPad',
+    install_banner_ios:
+      'Toca el botón Compartir en Safari y elige "Agregar a inicio" para leer sin conexión y a pantalla completa.',
+    install_banner_action: 'Instalar App',
+    install_banner_dismiss: 'Ocultar aviso de instalación',
+    offline_badge: 'Sin conexión',
+    online_badge: 'En línea',
+    offline_ready_chapters: '{count} capítulos guardados sin conexión',
+    read_chapter_btn: 'Leer Capítulo',
+    download_book_offline: 'Guardar Libro Offline',
+    book_saved_offline: 'Libro guardado sin conexión',
+    downloading_book: 'Guardando {done}/{total}...',
+    tap_verse_to_use: 'Toca un versículo o elige inicio y fin para seleccionar un rango',
+    selected_range_label: 'Seleccionado: {ref}',
+    use_selected_verses: 'Usar en Tarjeta',
+    download_png_btn: 'Descargar PNG',
+    share_copied_notice:
+      '¡Imagen lista! Texto alternativo y pie copiados al portapapeles.',
+    share_fallback_downloaded:
+      'PNG descargado y Texto Alternativo + Pie copiados al portapapeles.',
+    share_cancelled_notice: 'Compartir cancelado.',
+    speech_unavailable_msg:
+      'La narración por voz no es compatible con este navegador.',
+    prev_chapter: 'Anterior',
+    next_chapter: 'Siguiente',
+    read_bible_title: 'Lector Bíblico',
+    offline_search_hint:
+      'Modo sin conexión: buscando en capítulos guardados en el dispositivo.',
+  },
+};
+
+const LOCALE_TABLES: Record<'en' | 'pt-BR' | 'es', Record<string, string>> = {
+  en: { ...(enLocale as Record<string, string>), ...PWA_EXTRA_STRINGS.en },
+  'pt-BR': {
+    ...(ptBrLocale as Record<string, string>),
+    ...PWA_EXTRA_STRINGS['pt-BR'],
+  },
+  es: { ...(esLocale as Record<string, string>), ...PWA_EXTRA_STRINGS.es },
+};
+
+export function resolveLocaleKey(lang: string): 'en' | 'pt-BR' | 'es' {
+  const lower = lang.toLowerCase();
+  if (lower.startsWith('en')) return 'en';
+  if (lower.startsWith('es')) return 'es';
+  return 'pt-BR';
+}
+
+export function t(
+  lang: UiLang | string,
+  key: string,
+  kwargs?: Record<string, string | number>,
+): string {
+  const code = resolveLocaleKey(lang);
+  let template = LOCALE_TABLES[code]?.[key] ?? LOCALE_TABLES.en[key] ?? key;
+  if (kwargs) {
+    template = template.replace(/\{([^}]+)\}/g, (match, groupKey: string) =>
+      groupKey in kwargs ? String(kwargs[groupKey]) : match,
+    );
+  }
+  return template;
+}
+
+export function shortUiLangCode(lang: UiLang): string {
+  if (lang.startsWith('English')) return 'EN-US';
+  if (lang.startsWith('Español')) return 'ES-ES';
+  return 'PT-BR';
+}
+
+export function generateTexts(
+  lang: UiLang,
+  verse: string,
+  reference: string,
+  customDescription?: string,
+): { altText: string; caption: string } {
+  const safeVerse = sanitizeText(verse, MAX_VERSE_CHARS);
+  const safeReference = sanitizeText(reference, MAX_REFERENCE_CHARS);
+  const cleanCustomDesc = customDescription
+    ? sanitizeText(customDescription, MAX_CUSTOM_DESC_CHARS).trim()
+    : '';
+  const description =
+    cleanCustomDesc.length > 0
+      ? cleanCustomDesc
+      : t(lang, 'default_description');
+
+  const altText = t(lang, 'alt_text_template', {
+    description,
+    verse: safeVerse,
+    reference: safeReference,
+  });
+
+  const caption = t(lang, 'caption_template', {
+    verse: safeVerse,
+    reference: safeReference,
+  });
+
+  return { altText, caption };
+}
