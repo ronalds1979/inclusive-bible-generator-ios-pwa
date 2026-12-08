@@ -23,6 +23,11 @@ import {
 } from '../contrast';
 import { injectPngDescription } from '../pngMetadata';
 import { composeShareText } from '../shareService';
+import {
+  inferVoiceGender,
+  normalizeTextForSpeech,
+  selectBestVoice,
+} from '../ttsService';
 
 describe('Book mapping and reference parsing', () => {
   it('resolves all 66 canonical books in pt, en, and es', () => {
@@ -126,5 +131,46 @@ describe('Accessibility contrast and share payload', () => {
     expect(ascii).toContain('iTXtDescription');
     expect(ascii).toContain('Accessible verse card alt text');
     expect(ascii.endsWith('IEND\ufffdB`\ufffd') || out.slice(-8)[0] === 0x49).toBe(true);
+  });
+});
+
+describe('TTS voice gender and ALL-CAPS normalization', () => {
+  it('never matches "female" as "male" and selects male voices over enhanced female ones', () => {
+    expect(inferVoiceGender('Microsoft Aria Female')).toBe('female');
+    expect(inferVoiceGender('Daniel (Enhanced)')).toBe('male');
+    expect(inferVoiceGender('Luciana')).toBe('female');
+    expect(inferVoiceGender('Felipe')).toBe('male');
+
+    const ptVoices = [
+      { name: 'Luciana (Enhanced)', lang: 'pt-BR', localService: true },
+      { name: 'Felipe', lang: 'pt-BR', localService: true },
+    ];
+    const malePick = selectBestVoice(ptVoices, 'pt', 'male');
+    expect(malePick.voice?.name).toBe('Felipe');
+    expect(malePick.genderMatched).toBe(true);
+    expect(malePick.pitch).toBe(1.0);
+
+    const femaleOnly = [{ name: 'Luciana', lang: 'pt-BR', localService: true }];
+    const fallbackMale = selectBestVoice(femaleOnly, 'pt', 'male');
+    expect(fallbackMale.voice?.name).toBe('Luciana');
+    expect(fallbackMale.genderMatched).toBe(false);
+    expect(fallbackMale.pitch).toBeLessThan(1.0);
+  });
+
+  it('normalizes ALL-CAPS verses cleanly so synthesizers speak words instead of spelling letters', () => {
+    const ptCaps = 'O SENHOR É O MEU PASTOR, NADA ME FALTARÁ.';
+    const ptNorm = normalizeTextForSpeech(ptCaps);
+    expect(ptNorm).toBe('O Senhor é o meu pastor, nada me faltará.');
+    expect(ptNorm.length).toBe(ptCaps.length);
+
+    const enCaps = 'THE LORD GOD IS MY STRENGTH.';
+    const enNorm = normalizeTextForSpeech(enCaps);
+    expect(enNorm).toBe('The Lord God is my strength.');
+    expect(enNorm.length).toBe(enCaps.length);
+
+    const esCaps = 'JEHOVÁ ES MI PASTOR; NADA ME FALTARÁ.';
+    const esNorm = normalizeTextForSpeech(esCaps);
+    expect(esNorm).toBe('Jehová es mi pastor; nada me faltará.');
+    expect(esNorm.length).toBe(esCaps.length);
   });
 });

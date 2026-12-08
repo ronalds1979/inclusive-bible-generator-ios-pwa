@@ -16,9 +16,17 @@ const ROBOTIC_VOICE_BLOCKLIST = [
   'boing',
   'bubbles',
   'cellos',
+  'deranged',
+  'fred',
   'good news',
+  'hysterical',
   'jester',
+  'junior',
+  'kathy',
   'organ',
+  'pipe organ',
+  'princess',
+  'ralph',
   'superstar',
   'trinoids',
   'whisper',
@@ -26,51 +34,108 @@ const ROBOTIC_VOICE_BLOCKLIST = [
   'zarvox',
 ];
 
-const FEMALE_NAME_HINTS = [
-  'luciana',
-  'fernanda',
-  'vitoria',
-  'vitória',
-  'maria',
-  'samantha',
-  'ava',
-  'allison',
-  'zoe',
-  'victoria',
-  'karen',
-  'kate',
-  'serena',
-  'monica',
-  'mónica',
-  'paulina',
-  'marisol',
-  'jimena',
-  'soledad',
+const FEMALE_TOKENS = new Set([
   'female',
   'woman',
   'mulher',
   'feminina',
-];
+  'femenina',
+  'luciana',
+  'fernanda',
+  'joana',
+  'catarina',
+  'vitoria',
+  'vitória',
+  'maria',
+  'zoe',
+  'ava',
+  'allison',
+  'stephanie',
+  'serena',
+  'kate',
+  'samantha',
+  'susan',
+  'nicky',
+  'karen',
+  'moira',
+  'tessa',
+  'monica',
+  'mónica',
+  'marisol',
+  'paulina',
+  'jimena',
+  'soledad',
+  'isabela',
+  'francisca',
+  'angelica',
+  'angélica',
+  'jenny',
+  'aria',
+  'libby',
+  'sonia',
+  'natasha',
+  'clara',
+  'elsie',
+  'emma',
+  'helena',
+  'laura',
+  'sofia',
+]);
 
-const MALE_NAME_HINTS = [
-  'felipe',
-  'daniel',
-  'alex',
-  'aaron',
-  'arthur',
-  'oliver',
-  'jorge',
-  'diego',
-  'juan',
-  'carlos',
-  'enrique',
+const MALE_TOKENS = new Set([
   'male',
   'man',
   'homem',
+  'masculino',
   'masculina',
-];
+  'felipe',
+  'joaquim',
+  'cristiano',
+  'henrique',
+  'thiago',
+  'tiago',
+  'lucas',
+  'evan',
+  'nathan',
+  'tom',
+  'jamie',
+  'oliver',
+  'daniel',
+  'arthur',
+  'aaron',
+  'lee',
+  'gordon',
+  'rishi',
+  'alex',
+  'guy',
+  'christopher',
+  'eric',
+  'ryan',
+  'steffan',
+  'davis',
+  'tony',
+  'jorge',
+  'juan',
+  'carlos',
+  'diego',
+  'pablo',
+  'antonio',
+  'enrique',
+  'ricardo',
+  'mateo',
+  'martin',
+  'alvaro',
+  'álvaro',
+  'gonzalo',
+]);
 
 export type VoiceGenderPref = 'female' | 'male';
+
+export interface VoiceSelectionResult<T extends { name: string; lang: string }> {
+  voice: T | null;
+  genderMatched: boolean;
+  pitch: number;
+}
 
 export function isSpeechSupported(): boolean {
   return (
@@ -80,55 +145,193 @@ export function isSpeechSupported(): boolean {
   );
 }
 
-function getLangBcp47(lang: BibleLang | string): string {
+export function getLangBcp47(lang: BibleLang | string): string {
   const lower = lang.toLowerCase();
   if (lower.startsWith('pt')) return 'pt-BR';
   if (lower.startsWith('es')) return 'es-ES';
   return 'en-US';
 }
 
-export function pickBestNaturalVoice(
-  voices: SpeechSynthesisVoice[],
-  lang: BibleLang | string,
-  gender: VoiceGenderPref,
-): SpeechSynthesisVoice | null {
-  if (!voices.length) return null;
-  const targetPrefix = lang.toLowerCase().startsWith('pt')
-    ? 'pt'
-    : lang.toLowerCase().startsWith('es')
-      ? 'es'
-      : 'en';
+function getLangPrefix(lang: BibleLang | string): 'pt' | 'es' | 'en' {
+  const lower = lang.toLowerCase();
+  if (lower.startsWith('pt')) return 'pt';
+  if (lower.startsWith('es')) return 'es';
+  return 'en';
+}
 
+function tokenizeVoiceName(name: string): string[] {
+  return name
+    .toLowerCase()
+    .split(/[\s\-_().#,:/]+/)
+    .filter(Boolean);
+}
+
+export function inferVoiceGender(voiceName: string): VoiceGenderPref | 'unknown' {
+  const tokens = tokenizeVoiceName(voiceName);
+  // Match whole tokens only so "female" never matches "male"
+  if (tokens.some((tok) => FEMALE_TOKENS.has(tok))) return 'female';
+  if (tokens.some((tok) => MALE_TOKENS.has(tok))) return 'male';
+  return 'unknown';
+}
+
+function isRoboticVoice(voiceName: string): boolean {
+  const lower = voiceName.toLowerCase();
+  return ROBOTIC_VOICE_BLOCKLIST.some((bad) => lower.includes(bad));
+}
+
+export function filterNaturalVoicesForLang<T extends { name: string; lang: string }>(
+  voices: T[],
+  lang: BibleLang | string,
+): T[] {
+  const targetPrefix = getLangPrefix(lang);
   const matchingLang = voices.filter((v) =>
     v.lang.toLowerCase().startsWith(targetPrefix),
   );
   const pool = matchingLang.length > 0 ? matchingLang : voices;
+  const nonRobotic = pool.filter((v) => !isRoboticVoice(v.name));
+  return nonRobotic.length > 0 ? nonRobotic : pool;
+}
 
-  const nonRobotic = pool.filter((v) => {
-    const n = v.name.toLowerCase();
-    return !ROBOTIC_VOICE_BLOCKLIST.some((bad) => n.includes(bad));
-  });
-  const candidates = nonRobotic.length > 0 ? nonRobotic : pool;
+export function selectBestVoice<T extends { name: string; lang: string; localService?: boolean }>(
+  voices: T[],
+  lang: BibleLang | string,
+  gender: VoiceGenderPref,
+  preferredVoiceURI?: string,
+): VoiceSelectionResult<T> {
+  if (!voices.length) {
+    return {
+      voice: null,
+      genderMatched: true,
+      pitch: 1.0,
+    };
+  }
 
-  const scoreVoice = (v: SpeechSynthesisVoice): number => {
+  if (preferredVoiceURI) {
+    const manual = voices.find(
+      (v) =>
+        ('voiceURI' in v ? (v as { voiceURI?: string }).voiceURI : v.name) ===
+          preferredVoiceURI || v.name === preferredVoiceURI,
+    );
+    if (manual) {
+      const detected = inferVoiceGender(manual.name);
+      const matched = detected === 'unknown' || detected === gender;
+      return {
+        voice: manual,
+        genderMatched: matched,
+        pitch: matched ? 1.0 : gender === 'male' ? 0.78 : 1.12,
+      };
+    }
+  }
+
+  const targetPrefix = getLangPrefix(lang);
+  const candidates = filterNaturalVoicesForLang(voices, lang);
+
+  const scoreVoice = (v: T): number => {
     const n = v.name.toLowerCase();
+    const detected = inferVoiceGender(v.name);
     let score = 0;
+
+    // 1. Gender match strictly dominates quality tiers so an Enhanced female voice
+    //    never overrides an installed male voice when Male is chosen.
+    if (detected === gender) score += 250;
+    else if (detected !== 'unknown') score -= 250;
+
+    // 2. Quality & locale alignment
     if (n.includes('premium')) score += 60;
     if (n.includes('enhanced') || n.includes('natural')) score += 45;
     if (n.includes('neural') || n.includes('google') || n.includes('siri')) {
       score += 30;
     }
     if (v.localService) score += 10;
-    if (lang.startsWith('pt') && v.lang.toLowerCase() === 'pt-br') score += 25;
+    if (targetPrefix === 'pt' && v.lang.toLowerCase() === 'pt-br') score += 25;
+    if (targetPrefix === 'en' && v.lang.toLowerCase() === 'en-us') score += 15;
+    if (
+      targetPrefix === 'es' &&
+      (v.lang.toLowerCase() === 'es-es' || v.lang.toLowerCase() === 'es-mx')
+    ) {
+      score += 15;
+    }
 
-    const hints = gender === 'female' ? FEMALE_NAME_HINTS : MALE_NAME_HINTS;
-    const otherHints = gender === 'female' ? MALE_NAME_HINTS : FEMALE_NAME_HINTS;
-    if (hints.some((h) => n.includes(h))) score += 40;
-    if (otherHints.some((h) => n.includes(h))) score -= 25;
     return score;
   };
 
-  return [...candidates].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] ?? null;
+  const best =
+    [...candidates].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] ?? null;
+  if (!best) {
+    return { voice: null, genderMatched: true, pitch: 1.0 };
+  }
+
+  const bestDetected = inferVoiceGender(best.name);
+  const oppositeGender = bestDetected !== 'unknown' && bestDetected !== gender;
+  return {
+    voice: best,
+    genderMatched: !oppositeGender,
+    pitch: oppositeGender ? (gender === 'male' ? 0.78 : 1.12) : 1.0,
+  };
+}
+
+export function getAvailableVoicesForLang(
+  lang: BibleLang | string,
+): SpeechSynthesisVoice[] {
+  if (!isSpeechSupported()) return [];
+  return filterNaturalVoicesForLang(window.speechSynthesis.getVoices(), lang);
+}
+
+const SACRED_PROPER_UPPER = new Set([
+  'SENHOR',
+  'DEUS',
+  'LORD',
+  'GOD',
+  'SEÑOR',
+  'DIOS',
+  'JEHOVÁ',
+  'JEHOVA',
+  'JESUS',
+  'JESÚS',
+  'CRISTO',
+  'CHRIST',
+  'ESPÍRITO',
+  'ESPIRITO',
+  'ESPÍRITU',
+  'SANTO',
+  'YAHWEH',
+  'ADONAI',
+  'DAVI',
+  'DAVID',
+  'ISRAEL',
+]);
+
+/**
+ * Normalizes ALL-CAPS words (2+ uppercase Unicode letters) to natural Title Case
+ * or lowercase before passing to Web Speech API so synthesizers speak words instead
+ * of spelling letters one by one, preserving exact 1:1 length for live highlights.
+ */
+export function normalizeTextForSpeech(text: string): string {
+  if (!text) return text;
+  const toTitle = (word: string) =>
+    word.charAt(0) + word.slice(1).toLowerCase();
+
+  const upperLetters = (text.match(/\p{Lu}/gu) ?? []).length;
+  const lowerLetters = (text.match(/\p{Ll}/gu) ?? []).length;
+  const isAllCapsPassage = upperLetters > 4 && upperLetters > lowerLetters * 2;
+
+  return text.replace(/\p{Lu}+/gu, (word, offset: number) => {
+    if (word.length === 1 && !isAllCapsPassage) {
+      return word;
+    }
+    const upper = word.toUpperCase();
+    const before = text.slice(0, offset);
+    const isSentenceStart =
+      offset === 0 || /(?:^|[.!?…]\s+|[\r\n]+\s*)$/.test(before);
+    if (word.length === 1 && upper === 'I' && !isSentenceStart) {
+      // Lowercase 'I' inside non-English passages if all-caps, or keep only if surrounded by spaces/English? Keeping lowercase won't hurt or keep Title for 2+
+      return isAllCapsPassage ? word : word.toLowerCase();
+    }
+    if (isSentenceStart || SACRED_PROPER_UPPER.has(upper)) {
+      return toTitle(word);
+    }
+    return word.toLowerCase();
+  });
 }
 
 export function stopSpeech(): void {
@@ -141,29 +344,40 @@ export function speakNarration(params: {
   lang: BibleLang | string;
   rate: number;
   gender: VoiceGenderPref;
+  preferredVoiceURI?: string;
   onWordRange?: (range: [number, number] | null) => void;
   onEnd?: () => void;
-}): boolean {
-  if (!isSpeechSupported() || !params.text.trim()) return false;
+}): VoiceSelectionResult<SpeechSynthesisVoice> | null {
+  if (!isSpeechSupported() || !params.text.trim()) return null;
   window.speechSynthesis.cancel();
 
-  const utterance = new SpeechSynthesisUtterance(params.text);
+  const spokenText = normalizeTextForSpeech(params.text);
+  const utterance = new SpeechSynthesisUtterance(spokenText);
   utterance.lang = getLangBcp47(params.lang);
   utterance.rate = Math.max(0.6, Math.min(1.6, params.rate));
-  utterance.pitch = 1.0;
 
   const voices = window.speechSynthesis.getVoices();
-  const chosen = pickBestNaturalVoice(voices, params.lang, params.gender);
-  if (chosen) utterance.voice = chosen;
+  const selection = selectBestVoice(
+    voices,
+    params.lang,
+    params.gender,
+    params.preferredVoiceURI,
+  );
+  if (selection.voice) {
+    utterance.voice = selection.voice;
+    utterance.lang = selection.voice.lang || utterance.lang;
+  }
+  utterance.pitch = selection.pitch;
 
   utterance.onboundary = (event) => {
     if (event.name === 'word' && typeof event.charIndex === 'number') {
       const start = event.charIndex;
-      const tail = params.text.slice(start);
+      const tail = spokenText.slice(start);
       const lenMatch = /^[^\s]+/.exec(tail);
-      const len = event.charLength && event.charLength > 0
-        ? event.charLength
-        : (lenMatch?.[0].length ?? 1);
+      const len =
+        event.charLength && event.charLength > 0
+          ? event.charLength
+          : (lenMatch?.[0].length ?? 1);
       params.onWordRange?.([start, start + len]);
     }
   };
@@ -178,5 +392,5 @@ export function speakNarration(params: {
   };
 
   window.speechSynthesis.speak(utterance);
-  return true;
+  return selection;
 }

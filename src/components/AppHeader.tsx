@@ -66,10 +66,10 @@ export function AppHeader({
             </h1>
             <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--text-secondary)]">
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 ${
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 ${
                   isOnline
-                    ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
-                    : 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
+                    ? 'border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
+                    : 'border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
                 }`}
               >
                 {isOnline ? (
@@ -136,9 +136,9 @@ export function AppHeader({
               <div
                 role="dialog"
                 aria-label={t(uiLang, 'accessibility_settings_title')}
-                className="absolute right-0 top-12 z-50 w-72 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-xl"
+                className="fixed left-3 right-3 top-16 z-50 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-80"
               >
-                <div className="mb-2.5 flex items-center justify-between">
+                <div className="mb-3 flex items-center justify-between">
                   <span className="text-sm font-bold text-[var(--text-primary)]">
                     {t(uiLang, 'accessibility_settings_title')}
                   </span>
@@ -150,7 +150,7 @@ export function AppHeader({
                     role="switch"
                     aria-checked={isHighContrast}
                     onClick={onToggleHighContrast}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-left transition hover:opacity-95"
+                    className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-left transition hover:opacity-95"
                   >
                     <div className="flex items-start gap-2.5">
                       <Contrast className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
@@ -163,19 +163,30 @@ export function AppHeader({
                         </p>
                       </div>
                     </div>
-                    <span
-                      className={`h-5 w-9 shrink-0 rounded-full p-0.5 transition ${
-                        isHighContrast
-                          ? 'bg-[var(--accent-primary)]'
-                          : 'bg-slate-400/50'
-                      }`}
-                    >
+                    <div className="flex shrink-0 flex-col items-end gap-1">
                       <span
-                        className={`block h-4 w-4 rounded-full bg-white transition-transform ${
-                          isHighContrast ? 'translate-x-4' : 'translate-x-0'
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          isHighContrast
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                            : 'bg-slate-400/25 text-[var(--text-secondary)]'
                         }`}
-                      />
-                    </span>
+                      >
+                        {isHighContrast ? t(uiLang, 'toggle_on_label') : t(uiLang, 'toggle_off_label')}
+                      </span>
+                      <span
+                        className={`h-5 w-9 rounded-full p-0.5 transition ${
+                          isHighContrast
+                            ? 'bg-[var(--accent-primary)]'
+                            : 'bg-slate-400/50'
+                        }`}
+                      >
+                        <span
+                          className={`block h-4 w-4 rounded-full bg-white transition-transform ${
+                            isHighContrast ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </div>
                   </button>
 
                   <button
@@ -183,7 +194,7 @@ export function AppHeader({
                     role="switch"
                     aria-checked={isColorBlindUi}
                     onClick={onToggleColorBlindUi}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-left transition hover:opacity-95"
+                    className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-left transition hover:opacity-95"
                   >
                     <div className="flex items-start gap-2.5">
                       <Eye className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
@@ -196,20 +207,49 @@ export function AppHeader({
                         </p>
                       </div>
                     </div>
-                    <span
-                      className={`h-5 w-9 shrink-0 rounded-full p-0.5 transition ${
-                        isColorBlindUi
-                          ? 'bg-[var(--accent-primary)]'
-                          : 'bg-slate-400/50'
-                      }`}
-                    >
+                    <div className="flex shrink-0 flex-col items-end gap-1">
                       <span
-                        className={`block h-4 w-4 rounded-full bg-white transition-transform ${
-                          isColorBlindUi ? 'translate-x-4' : 'translate-x-0'
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          isColorBlindUi
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                            : 'bg-slate-400/25 text-[var(--text-secondary)]'
                         }`}
-                      />
-                    </span>
+                      >
+                        {isColorBlindUi ? t(uiLang, 'toggle_on_label') : t(uiLang, 'toggle_off_label')}
+                      </span>
+                      <span
+                        className={`h-5 w-9 rounded-full p-0.5 transition ${
+                          isColorBlindUi
+                            ? 'bg-[var(--accent-primary)]'
+                            : 'bg-slate-400/50'
+                        }`}
+                      >
+                        <span
+                          className={`block h-4 w-4 rounded-full bg-white transition-transform ${
+                            isColorBlindUi ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </div>
                   </button>
+
+                  {/* Live status color preview bar */}
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2">
+                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                      {t(uiLang, 'status_palette_preview_label')}
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5 text-center text-[11px] font-bold">
+                      <span className="rounded-lg border border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] px-1.5 py-1 text-[var(--status-pass-text)]">
+                        {t(uiLang, 'status_pass_sample')}
+                      </span>
+                      <span className="rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-1.5 py-1 text-[var(--status-warn-text)]">
+                        {t(uiLang, 'status_warn_sample')}
+                      </span>
+                      <span className="rounded-lg border border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] px-1.5 py-1 text-[var(--status-fail-text)]">
+                        {t(uiLang, 'status_fail_sample')}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </>

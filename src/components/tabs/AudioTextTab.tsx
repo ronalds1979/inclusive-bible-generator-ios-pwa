@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Copy,
@@ -7,12 +8,14 @@ import {
   Share,
   Square,
   Volume2,
-  AlertCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from '../../services/i18n';
 import {
+  getAvailableVoicesForLang,
+  inferVoiceGender,
   isSpeechSupported,
+  selectBestVoice,
   speakNarration,
   stopSpeech,
   type VoiceGenderPref,
@@ -62,6 +65,10 @@ export function AudioTextTab({
   onDownloadPng,
 }: AudioTextTabProps) {
   const [voiceGender, setVoiceGender] = useState<VoiceGenderPref>('female');
+  const [preferredVoiceURI, setPreferredVoiceURI] = useState<string>('');
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>(
+    () => getAvailableVoicesForLang(bibleLang),
+  );
   const [speechRate, setSpeechRate] = useState<number>(1.0);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [spokenRange, setSpokenRange] = useState<[number, number] | null>(null);
@@ -73,8 +80,57 @@ export function AudioTextTab({
   const speechSupported = isSpeechSupported();
 
   useEffect(() => {
+    const syncVoices = () => {
+      setAvailableVoices(getAvailableVoicesForLang(bibleLang));
+    };
+    syncVoices();
+    if (speechSupported && 'addEventListener' in window.speechSynthesis) {
+      window.speechSynthesis.addEventListener('voiceschanged', syncVoices);
+      return () => {
+        window.speechSynthesis.removeEventListener('voiceschanged', syncVoices);
+      };
+    }
+    return undefined;
+  }, [bibleLang, speechSupported]);
+
+  useEffect(() => {
+    setPreferredVoiceURI('');
+  }, [bibleLang, voiceGender]);
+
+  useEffect(() => {
     return () => stopSpeech();
   }, []);
+
+  const currentSelection = selectBestVoice(
+    availableVoices,
+    bibleLang,
+    voiceGender,
+    preferredVoiceURI || undefined,
+  );
+
+  const startNarration = (
+    gender: VoiceGenderPref,
+    rate: number,
+    voiceURI: string,
+  ) => {
+    if (!transcriptText) return;
+    setIsSpeaking(true);
+    const result = speakNarration({
+      text: transcriptText,
+      lang: bibleLang,
+      rate,
+      gender,
+      preferredVoiceURI: voiceURI || undefined,
+      onWordRange: setSpokenRange,
+      onEnd: () => {
+        setIsSpeaking(false);
+        setSpokenRange(null);
+      },
+    });
+    if (!result) {
+      setIsSpeaking(false);
+    }
+  };
 
   const handleToggleSpeech = () => {
     if (isSpeaking) {
@@ -83,21 +139,28 @@ export function AudioTextTab({
       setSpokenRange(null);
       return;
     }
-    if (!transcriptText) return;
-    setIsSpeaking(true);
-    const ok = speakNarration({
-      text: transcriptText,
-      lang: bibleLang,
-      rate: speechRate,
-      gender: voiceGender,
-      onWordRange: setSpokenRange,
-      onEnd: () => {
-        setIsSpeaking(false);
-        setSpokenRange(null);
-      },
-    });
-    if (!ok) {
-      setIsSpeaking(false);
+    startNarration(voiceGender, speechRate, preferredVoiceURI);
+  };
+
+  const handleSelectGender = (nextGender: VoiceGenderPref) => {
+    setVoiceGender(nextGender);
+    setPreferredVoiceURI('');
+    if (isSpeaking) {
+      startNarration(nextGender, speechRate, '');
+    }
+  };
+
+  const handleSelectRate = (nextRate: number) => {
+    setSpeechRate(nextRate);
+    if (isSpeaking) {
+      startNarration(voiceGender, nextRate, preferredVoiceURI);
+    }
+  };
+
+  const handleSelectManualVoice = (uri: string) => {
+    setPreferredVoiceURI(uri);
+    if (isSpeaking) {
+      startNarration(voiceGender, speechRate, uri);
     }
   };
 
@@ -158,10 +221,10 @@ export function AudioTextTab({
             {t(uiLang, 'inclusivity_score_title', { score, total: 4 })}
           </h3>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
               score === 4
-                ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
-                : 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
+                ? 'border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
+                : 'border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
             }`}
           >
             {score}/4
@@ -171,10 +234,10 @@ export function AudioTextTab({
           {checks.map((c) => (
             <div
               key={c.key}
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold ${
+              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold ${
                 c.passed
-                  ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
-                  : 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
+                  ? 'border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
+                  : 'border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
               }`}
             >
               {c.passed ? (
@@ -320,7 +383,8 @@ export function AudioTextTab({
               <button
                 key={g}
                 type="button"
-                onClick={() => setVoiceGender(g)}
+                aria-pressed={voiceGender === g}
+                onClick={() => handleSelectGender(g)}
                 className={`min-h-[34px] rounded-lg border px-2.5 text-xs font-bold ${
                   voiceGender === g
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-text)]'
@@ -337,7 +401,8 @@ export function AudioTextTab({
               <button
                 key={r}
                 type="button"
-                onClick={() => setSpeechRate(r)}
+                aria-pressed={speechRate === r}
+                onClick={() => handleSelectRate(r)}
                 className={`min-h-[32px] rounded-lg border px-2 text-xs font-bold ${
                   speechRate === r
                     ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-text)]'
@@ -349,6 +414,48 @@ export function AudioTextTab({
             ))}
           </div>
         </div>
+
+        {/* Specific voice picker when voices are exposed by browser */}
+        {speechSupported && availableVoices.length > 0 && (
+          <label className="mt-2.5 block">
+            <span className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
+              {t(uiLang, 'voice_select_label')}
+            </span>
+            <select
+              value={preferredVoiceURI}
+              onChange={(e) => handleSelectManualVoice(e.target.value)}
+              className="min-h-[38px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <option value="">
+                {t(uiLang, 'voice_auto_option')}
+                {currentSelection.voice ? ` — ${currentSelection.voice.name}` : ''}
+              </option>
+              {availableVoices.map((v) => {
+                const tag = inferVoiceGender(v.name);
+                const genderBadge =
+                  tag === 'male'
+                    ? ` (${t(uiLang, 'gender_male')})`
+                    : tag === 'female'
+                      ? ` (${t(uiLang, 'gender_female')})`
+                      : '';
+                return (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang}){genderBadge}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        )}
+
+        {speechSupported &&
+          availableVoices.length > 0 &&
+          voiceGender === 'male' &&
+          !currentSelection.genderMatched && (
+            <p className="mt-2 rounded-xl border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2 text-[11px] leading-snug text-[var(--status-warn-text)]">
+              {t(uiLang, 'voice_fallback_male_hint')}
+            </p>
+          )}
 
         <button
           type="button"

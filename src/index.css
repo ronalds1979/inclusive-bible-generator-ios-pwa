@@ -12,10 +12,14 @@
   --accent-text: #FFFFFF;
   --status-pass-bg: #DCFCE7;
   --status-pass-text: #166534;
+  --status-pass-border: #86EFAC;
   --status-warn-bg: #FEF3C7;
   --status-warn-text: #92400E;
+  --status-warn-border: #FCD34D;
   --status-fail-bg: #FEE2E2;
   --status-fail-text: #991B1B;
+  --status-fail-border: #FCA5A5;
+  --focus-ring: #284B8C;
 }
 
 .dark {
@@ -30,10 +34,14 @@
   --accent-text: #0B1120;
   --status-pass-bg: #14532D;
   --status-pass-text: #BBF7D0;
+  --status-pass-border: #22C55E;
   --status-warn-bg: #78350F;
   --status-warn-text: #FDE68A;
+  --status-warn-border: #F59E0B;
   --status-fail-bg: #7F1D1D;
   --status-fail-text: #FECACA;
+  --status-fail-border: #EF4444;
+  --focus-ring: #93C5FD;
 }
 
 .high-contrast:not(.dark) {
@@ -41,38 +49,100 @@
   --bg-surface: #FFFFFF;
   --bg-subtle: #F1F5F9;
   --text-primary: #000000;
-  --text-secondary: #1E293B;
-  --border-subtle: #0F172A;
-  --accent-primary: #002D72;
-  --accent-primary-hover: #001B47;
+  --text-secondary: #0A0A0A;
+  --border-subtle: #000000;
+  --accent-primary: #002266;
+  --accent-primary-hover: #001644;
   --accent-text: #FFFFFF;
+  --status-pass-bg: #FFFFFF;
+  --status-pass-text: #004D1A;
+  --status-pass-border: #004D1A;
+  --status-warn-bg: #FEF9C3;
+  --status-warn-text: #422006;
+  --status-warn-border: #000000;
+  --status-fail-bg: #FFFFFF;
+  --status-fail-text: #990000;
+  --status-fail-border: #990000;
+  --focus-ring: #002266;
 }
 
 .high-contrast.dark {
   --bg-page: #000000;
   --bg-surface: #0A0A0A;
-  --bg-subtle: #171717;
+  --bg-subtle: #141414;
   --text-primary: #FFFFFF;
-  --text-secondary: #E2E8F0;
+  --text-secondary: #F8FAFC;
   --border-subtle: #FFFFFF;
-  --accent-primary: #93C5FD;
-  --accent-primary-hover: #BFDBFE;
+  --accent-primary: #7DD3FC;
+  --accent-primary-hover: #BAE6FD;
   --accent-text: #000000;
+  --status-pass-bg: #000000;
+  --status-pass-text: #86EFAC;
+  --status-pass-border: #86EFAC;
+  --status-warn-bg: #000000;
+  --status-warn-text: #FDE047;
+  --status-warn-border: #FDE047;
+  --status-fail-bg: #000000;
+  --status-fail-text: #FCA5A5;
+  --status-fail-border: #FCA5A5;
+  --focus-ring: #FDE047;
 }
 
-/* Color-blind friendly status palette (Blue/Amber instead of Green/Red) */
+/* Okabe-Ito Color-Blind-Friendly Status Palette (Royal Blue / Vermilion-Orange / Magenta) */
 .cvd-friendly:not(.dark) {
   --status-pass-bg: #DBEAFE;
-  --status-pass-text: #1E40AF;
-  --status-fail-bg: #FFEDD5;
-  --status-fail-text: #9A3412;
+  --status-pass-text: #00449E;
+  --status-pass-border: #1D4ED8;
+  --status-warn-bg: #FFEDD5;
+  --status-warn-text: #9A3412;
+  --status-warn-border: #EA580C;
+  --status-fail-bg: #FAE8FF;
+  --status-fail-text: #701A75;
+  --status-fail-border: #A21CAF;
 }
 
 .cvd-friendly.dark {
-  --status-pass-bg: #1E3A8A;
+  --status-pass-bg: #0C2D6B;
   --status-pass-text: #BFDBFE;
-  --status-fail-bg: #7C2D12;
-  --status-fail-text: #FED7AA;
+  --status-pass-border: #60A5FA;
+  --status-warn-bg: #431407;
+  --status-warn-text: #FED7AA;
+  --status-warn-border: #FB923C;
+  --status-fail-bg: #4A044E;
+  --status-fail-text: #F5D0FE;
+  --status-fail-border: #E879F9;
+}
+
+.cvd-friendly.high-contrast:not(.dark) {
+  --status-pass-bg: #EFF6FF;
+  --status-pass-text: #002F73;
+  --status-pass-border: #002F73;
+  --status-warn-bg: #FFF7ED;
+  --status-warn-text: #7C2D12;
+  --status-warn-border: #7C2D12;
+  --status-fail-bg: #FDF4FF;
+  --status-fail-text: #581C87;
+  --status-fail-border: #581C87;
+}
+
+.cvd-friendly.high-contrast.dark {
+  --status-pass-bg: #000000;
+  --status-pass-text: #93C5FD;
+  --status-pass-border: #93C5FD;
+  --status-warn-bg: #000000;
+  --status-warn-text: #FDBA74;
+  --status-warn-border: #FDBA74;
+  --status-fail-bg: #000000;
+  --status-fail-text: #F0ABFC;
+  --status-fail-border: #F0ABFC;
+}
+
+.high-contrast .border {
+  border-width: 2px;
+}
+
+.high-contrast [class*="shadow-"] {
+  box-shadow: none;
 }
 
 html,
@@ -107,7 +177,7 @@ body {
 
 /* Focus visibility for keyboard & Switch Control */
 :focus-visible {
-  outline: 3px solid var(--accent-primary);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

@@ -94,11 +94,9 @@ export function VersePreview({
     }
   };
 
-  const statusToneClass = contrastReport.passesAAA
-    ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
-    : contrastReport.passesAA
-      ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
-      : 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]';
+  const statusToneClass = contrastReport.passesAAA || contrastReport.passesAA
+    ? 'border border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-text)]'
+    : 'border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]';
 
   const statusLabel = contrastReport.passesAAA
     ? t(uiLang, 'contrast_aaa_pass')
