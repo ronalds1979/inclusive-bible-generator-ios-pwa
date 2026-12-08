@@ -694,6 +694,24 @@ export default function App() {
     }
   };
 
+  const handleShareImageOnly = async () => {
+    if (!generatedMedia) return;
+    const res = await shareVerseCard({
+      pngBlob: generatedMedia.pngBlob,
+      filename: generatedMedia.pngFilename,
+      altText,
+      caption,
+      reference,
+    });
+    if (res.outcome === 'shared') {
+      showToast(t(uiLang, 'share_copied_notice'));
+    } else if (res.outcome === 'downloaded') {
+      showToast(t(uiLang, 'share_fallback_downloaded'));
+    } else {
+      showToast(t(uiLang, 'share_cancelled_notice'));
+    }
+  };
+
   const handleDownloadAudio = () => {
     if (!generatedMedia?.audioBlob || !generatedMedia.audioFilename) return;
     triggerBlobDownload(generatedMedia.audioBlob, generatedMedia.audioFilename);
@@ -968,6 +986,7 @@ export default function App() {
                   generatedMedia={generatedMedia}
                   onGenerateAndShare={() => void handleGenerateAndShare()}
                   onShareReadyBundle={() => void handleShareReadyBundle()}
+                  onShareImageOnly={() => void handleShareImageOnly()}
                   onShareAudioOnly={() => void handleShareAudioOnly()}
                   onDownloadPng={() => void handleDownloadPng()}
                   onDownloadAudio={handleDownloadAudio}

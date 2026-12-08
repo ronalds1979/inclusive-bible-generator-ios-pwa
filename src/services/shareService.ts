@@ -70,6 +70,37 @@ export function triggerPngDownload(blob: Blob, filename: string): void {
 
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled';
 
+function canShareFiles(files: File[]): boolean {
+  if (
+    typeof navigator === 'undefined' ||
+    typeof navigator.share !== 'function' ||
+    files.length === 0 ||
+    files.some((f) => f.size <= 0)
+  ) {
+    return false;
+  }
+  if (!navigator.canShare) return true;
+  try {
+    return navigator.canShare({ files });
+  } catch {
+    return false;
+  }
+}
+
+function startClipboardCopy(text: string): Promise<boolean> {
+  if (
+    !text ||
+    typeof navigator === 'undefined' ||
+    !navigator.clipboard?.writeText
+  ) {
+    return Promise.resolve(false);
+  }
+  return navigator.clipboard.writeText(text).then(
+    () => true,
+    () => false,
+  );
+}
+
 export async function shareVerseCard(params: {
   pngBlob: Blob;
   filename: string;
@@ -89,71 +120,55 @@ export async function shareVerseCard(params: {
     caption: params.caption,
   });
 
-  // Clipboard best-effort copy (non-blocking if gesture sensitive)
-  const copiedText = await copyTextToClipboard(shareText);
-
   const imageFile = new File([params.pngBlob], params.filename, {
     type: 'image/png',
   });
   const audioFile =
-    params.audioBlob && params.audioFilename
+    params.audioBlob && params.audioBlob.size > 0 && params.audioFilename
       ? new File([params.audioBlob], params.audioFilename, {
           type: 'audio/wav',
         })
       : null;
 
-  const multiFiles = audioFile ? [imageFile, audioFile] : [imageFile];
-  const canShareMulti =
-    typeof navigator !== 'undefined' &&
-    typeof navigator.share === 'function' &&
-    (!navigator.canShare || navigator.canShare({ files: multiFiles }));
-
-  if (canShareMulti) {
-    try {
-      await navigator.share({
-        files: multiFiles,
-        title: params.reference || 'Inclusive Bible',
-        text: shareText,
-      });
-      return {
-        outcome: 'shared',
-        copiedText,
-        shareText,
-        audioSharedInline: Boolean(audioFile),
-      };
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return {
-          outcome: 'cancelled',
-          copiedText,
-          shareText,
-          audioSharedInline: false,
-        };
-      }
-      // Fall through if browser rejected multi-file payload
-    }
-  }
-
-  // Fallback when browser only permits sharing a single file or no file sharing
+  // Omit `title` and `text` when sharing media files so iOS Safari UIActivityViewController
+  // treats the payload strictly as media attachments rather than stripping files for text-only share sheets.
+  // Also invoke navigator.share() before any await so user gesture activation never expires.
   if (audioFile) {
+    const multiFiles = [imageFile, audioFile];
+    if (canShareFiles(multiFiles)) {
+      try {
+        const sharePromise = navigator.share({ files: multiFiles });
+        const copyPromise = startClipboardCopy(shareText);
+        await sharePromise;
+        return {
+          outcome: 'shared',
+          copiedText: await copyPromise,
+          shareText,
+          audioSharedInline: true,
+        };
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return {
+            outcome: 'cancelled',
+            copiedText: false,
+            shareText,
+            audioSharedInline: false,
+          };
+        }
+        // Fall through if target OS/browser rejected heterogeneous [png, wav] payload
+      }
+    }
     triggerBlobDownload(audioFile, audioFile.name);
   }
 
-  const canShareSingle =
-    typeof navigator !== 'undefined' &&
-    typeof navigator.share === 'function' &&
-    (!navigator.canShare || navigator.canShare({ files: [imageFile] }));
-
-  if (canShareSingle) {
+  if (canShareFiles([imageFile])) {
     try {
-      await navigator.share({
-        files: [imageFile],
-        title: params.reference || 'Inclusive Bible',
-        text: shareText,
-      });
+      const sharePromise = navigator.share({ files: [imageFile] });
+      const copyPromise = startClipboardCopy(shareText);
+      await sharePromise;
       return {
         outcome: 'shared',
-        copiedText,
+        copiedText: await copyPromise,
         shareText,
         audioSharedInline: false,
       };
@@ -161,7 +176,7 @@ export async function shareVerseCard(params: {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return {
           outcome: 'cancelled',
-          copiedText,
+          copiedText: false,
           shareText,
           audioSharedInline: false,
         };
@@ -169,6 +184,7 @@ export async function shareVerseCard(params: {
     }
   }
 
+  const copiedText = await copyTextToClipboard(shareText);
   triggerBlobDownload(params.pngBlob, params.filename);
   return {
     outcome: 'downloaded',
@@ -187,18 +203,12 @@ export async function shareAudioOnly(params: {
   const audioFile = new File([params.audioBlob], params.audioFilename, {
     type: 'audio/wav',
   });
-  const canShare =
-    typeof navigator !== 'undefined' &&
-    typeof navigator.share === 'function' &&
-    (!navigator.canShare || navigator.canShare({ files: [audioFile] }));
 
-  if (canShare) {
+  if (canShareFiles([audioFile])) {
     try {
-      await navigator.share({
-        files: [audioFile],
-        title: params.reference || 'Inclusive Bible Audio',
-        text: params.shareText,
-      });
+      const sharePromise = navigator.share({ files: [audioFile] });
+      void startClipboardCopy(params.shareText);
+      await sharePromise;
       return 'shared';
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -207,6 +217,7 @@ export async function shareAudioOnly(params: {
     }
   }
 
+  await copyTextToClipboard(params.shareText);
   triggerBlobDownload(params.audioBlob, params.audioFilename);
   return 'downloaded';
 }

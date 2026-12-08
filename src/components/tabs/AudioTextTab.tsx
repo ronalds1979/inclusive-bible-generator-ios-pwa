@@ -62,6 +62,7 @@ interface AudioTextTabProps {
   generatedMedia: GeneratedMediaBundle | null;
   onGenerateAndShare: () => void;
   onShareReadyBundle: () => void;
+  onShareImageOnly: () => void;
   onShareAudioOnly: () => void;
   onDownloadPng: () => void;
   onDownloadAudio: () => void;
@@ -93,6 +94,7 @@ export function AudioTextTab({
   generatedMedia,
   onGenerateAndShare,
   onShareReadyBundle,
+  onShareImageOnly,
   onShareAudioOnly,
   onDownloadPng,
   onDownloadAudio,
@@ -614,14 +616,23 @@ export function AudioTextTab({
               className="h-10 w-full"
             />
 
+            <button
+              type="button"
+              onClick={onShareReadyBundle}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-bold text-[var(--accent-text)]"
+            >
+              <Share className="h-3.5 w-3.5" />
+              <span>{t(uiLang, 'share_image_and_audio_btn')}</span>
+            </button>
+
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
-                onClick={onShareReadyBundle}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-bold text-[var(--accent-text)] sm:col-span-1"
+                onClick={onShareImageOnly}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
               >
                 <Share className="h-3.5 w-3.5" />
-                <span>{t(uiLang, 'share_image_and_audio_btn')}</span>
+                <span>{t(uiLang, 'share_image_only_btn')}</span>
               </button>
               <button
                 type="button"
@@ -640,6 +651,10 @@ export function AudioTextTab({
                 <span>{t(uiLang, 'download_audio_btn')}</span>
               </button>
             </div>
+
+            <p className="text-[11px] leading-snug opacity-90">
+              {t(uiLang, 'ready_to_share_tip')}
+            </p>
           </div>
         )}
       </div>

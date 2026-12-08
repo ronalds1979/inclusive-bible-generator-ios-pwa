@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BUILTIN_BACKGROUNDS,
   formatBackgroundLabel,
@@ -27,7 +27,11 @@ import {
 } from '../audioExportService';
 import { highlightKey, setRangeHighlight } from '../highlightStore';
 import { injectPngDescription } from '../pngMetadata';
-import { composeShareText } from '../shareService';
+import {
+  composeShareText,
+  shareAudioOnly,
+  shareVerseCard,
+} from '../shareService';
 import {
   buildSpokenNarrationText,
   formatBibleReferencesForSpeech,
@@ -275,5 +279,73 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     expect(map[highlightKey(43, 3, 17)]).toBeUndefined();
     expect(map[highlightKey(43, 3, 18)]).toBeUndefined();
     expect(map[highlightKey(19, 23, 1)]).toBe('green');
+  });
+
+  it('shares PNG and WAV files without text or title keys so iOS keeps media attachments', async () => {
+    const shareMock = vi.fn().mockResolvedValue(undefined);
+    const canShareMock = vi.fn().mockReturnValue(true);
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+
+    vi.stubGlobal('navigator', {
+      share: shareMock,
+      canShare: canShareMock,
+      clipboard: { writeText: writeTextMock },
+    });
+
+    try {
+      const pngBlob = new Blob([new Uint8Array([137, 80, 78, 71])], {
+        type: 'image/png',
+      });
+      const audioBlob = new Blob([new Uint8Array([82, 73, 70, 70])], {
+        type: 'audio/wav',
+      });
+
+      const bundleRes = await shareVerseCard({
+        pngBlob,
+        filename: 'verse.png',
+        audioBlob,
+        audioFilename: 'verse.wav',
+        altText: 'Mountain sunrise',
+        caption: 'Proverbs 3:5-6',
+        reference: 'Proverbs 3:5-6',
+      });
+
+      expect(bundleRes.outcome).toBe('shared');
+      expect(bundleRes.audioSharedInline).toBe(true);
+      expect(bundleRes.copiedText).toBe(true);
+      expect(shareMock).toHaveBeenCalledTimes(1);
+      const bundleArg = shareMock.mock.calls[0]?.[0] as {
+        files?: File[];
+        text?: string;
+        title?: string;
+      };
+      expect(bundleArg.files).toHaveLength(2);
+      expect(bundleArg.files?.[0]?.type).toBe('image/png');
+      expect(bundleArg.files?.[1]?.type).toBe('audio/wav');
+      expect(bundleArg.text).toBeUndefined();
+      expect(bundleArg.title).toBeUndefined();
+
+      shareMock.mockClear();
+
+      const audioRes = await shareAudioOnly({
+        audioBlob,
+        audioFilename: 'verse.wav',
+        reference: 'Proverbs 3:5-6',
+        shareText: 'Proverbs 3:5-6',
+      });
+      expect(audioRes).toBe('shared');
+      expect(shareMock).toHaveBeenCalledTimes(1);
+      const audioArg = shareMock.mock.calls[0]?.[0] as {
+        files?: File[];
+        text?: string;
+        title?: string;
+      };
+      expect(audioArg.files).toHaveLength(1);
+      expect(audioArg.files?.[0]?.type).toBe('audio/wav');
+      expect(audioArg.text).toBeUndefined();
+      expect(audioArg.title).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

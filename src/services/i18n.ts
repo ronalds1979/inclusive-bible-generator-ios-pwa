@@ -107,6 +107,8 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     preview_tap_to_play_hint: 'Male voice ready — tap play on the audio bar below.',
     preview_neural_offline_fallback: 'Connect once to download the offline Male voice; using device voice for now.',
     voice_neural_male_badge: 'Uses built-in natural Neural Male voice (cached offline after first play).',
+    share_image_only_btn: 'Share Image',
+    ready_to_share_tip: 'Alt-Text & Caption are copied automatically so you can paste them after picking an app. If an app accepts one file type at a time, share Image and Audio separately.',
   },
   'pt-BR': {
     app_title: 'Bíblia Inclusiva',
@@ -196,6 +198,8 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     preview_tap_to_play_hint: 'Voz masculina pronta — toque em reproduzir na barra de áudio abaixo.',
     preview_neural_offline_fallback: 'Conecte-se uma vez para baixar a voz masculina offline; usando a voz do aparelho por enquanto.',
     voice_neural_male_badge: 'Usa voz masculina neural natural integrada (salva offline após a primeira reprodução).',
+    share_image_only_btn: 'Compartilhar Imagem',
+    ready_to_share_tip: 'Alt-Text e Legenda são copiados automaticamente para você colar no app escolhido. Se o app aceitar um tipo de arquivo por vez, compartilhe Imagem e Áudio separadamente.',
   },
   es: {
     app_title: 'Biblia Inclusiva',
@@ -286,6 +290,8 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     preview_tap_to_play_hint: 'Voz masculina lista — toca reproducir en la barra de audio de abajo.',
     preview_neural_offline_fallback: 'Conéctate una vez para descargar la voz masculina sin conexión; usando la voz del dispositivo por ahora.',
     voice_neural_male_badge: 'Usa voz masculina neural natural integrada (guardada sin conexión tras la primera reproducción).',
+    share_image_only_btn: 'Compartir Imagen',
+    ready_to_share_tip: 'El Texto Alternativo y el Pie se copian automáticamente para pegarlos en la app elegida. Si una app acepta un solo tipo de archivo a la vez, comparte Imagen y Audio por separado.',
   },
 };
 
