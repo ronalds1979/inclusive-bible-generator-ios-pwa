@@ -103,6 +103,10 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     verses_copied_toast: 'Selected verses copied!',
     dyslexia_ui_title: 'Dyslexia-Friendly Mode',
     dyslexia_ui_subtitle: 'Uses Lexend font, wider spacing, and soft low-glare cream surfaces.',
+    voice_neural_male_auto: 'Neural Male — {model}',
+    preview_tap_to_play_hint: 'Male voice ready — tap play on the audio bar below.',
+    preview_neural_offline_fallback: 'Connect once to download the offline Male voice; using device voice for now.',
+    voice_neural_male_badge: 'Uses built-in natural Neural Male voice (cached offline after first play).',
   },
   'pt-BR': {
     app_title: 'Bíblia Inclusiva',
@@ -188,6 +192,10 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     verses_copied_toast: 'Versículos copiados!',
     dyslexia_ui_title: 'Modo Amigável para Dislexia',
     dyslexia_ui_subtitle: 'Usa fonte Lexend, maior espaçamento entre letras/palavras e fundo creme suave.',
+    voice_neural_male_auto: 'Masculina Neural — {model}',
+    preview_tap_to_play_hint: 'Voz masculina pronta — toque em reproduzir na barra de áudio abaixo.',
+    preview_neural_offline_fallback: 'Conecte-se uma vez para baixar a voz masculina offline; usando a voz do aparelho por enquanto.',
+    voice_neural_male_badge: 'Usa voz masculina neural natural integrada (salva offline após a primeira reprodução).',
   },
   es: {
     app_title: 'Biblia Inclusiva',
@@ -274,6 +282,10 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     verses_copied_toast: '¡Versículos copiados!',
     dyslexia_ui_title: 'Modo Apto para Dislexia',
     dyslexia_ui_subtitle: 'Usa fuente Lexend, mayor espaciado entre letras/palabras y fondo crema suave.',
+    voice_neural_male_auto: 'Masculina Neural — {model}',
+    preview_tap_to_play_hint: 'Voz masculina lista — toca reproducir en la barra de audio de abajo.',
+    preview_neural_offline_fallback: 'Conéctate una vez para descargar la voz masculina sin conexión; usando la voz del dispositivo por ahora.',
+    voice_neural_male_badge: 'Usa voz masculina neural natural integrada (guardada sin conexión tras la primera reproducción).',
   },
 };
 

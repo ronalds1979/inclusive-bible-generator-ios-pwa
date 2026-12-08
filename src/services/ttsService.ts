@@ -127,6 +127,39 @@ const MALE_TOKENS = new Set([
   'alvaro',
   'álvaro',
   'gonzalo',
+  'rafael',
+  'gabriel',
+  'bruno',
+  'rodrigo',
+  'paulo',
+  'pedro',
+  'marcos',
+  'davi',
+  'david',
+  'miguel',
+  'andres',
+  'andrés',
+  'sergio',
+  'fernando',
+  'raul',
+  'raúl',
+  'brian',
+  'matthew',
+  'andrew',
+  'mark',
+  'james',
+  'william',
+  'george',
+  'paul',
+  'peter',
+  'stephen',
+  'thomas',
+  'michael',
+  'richard',
+  'robert',
+  'john',
+  'sean',
+  'malcolm',
 ]);
 
 export type VoiceGenderPref = 'female' | 'male';
@@ -166,8 +199,12 @@ function tokenizeVoiceName(name: string): string[] {
     .filter(Boolean);
 }
 
-export function inferVoiceGender(voiceName: string): VoiceGenderPref | 'unknown' {
-  const tokens = tokenizeVoiceName(voiceName);
+export function inferVoiceGender(
+  voiceName: string,
+  voiceURI?: string,
+): VoiceGenderPref | 'unknown' {
+  const combined = voiceURI ? `${voiceName} ${voiceURI}` : voiceName;
+  const tokens = tokenizeVoiceName(combined);
   // Match whole tokens only so "female" never matches "male"
   if (tokens.some((tok) => FEMALE_TOKENS.has(tok))) return 'female';
   if (tokens.some((tok) => MALE_TOKENS.has(tok))) return 'male';
@@ -192,7 +229,9 @@ export function filterNaturalVoicesForLang<T extends { name: string; lang: strin
   return nonRobotic.length > 0 ? nonRobotic : pool;
 }
 
-export function selectBestVoice<T extends { name: string; lang: string; localService?: boolean }>(
+export function selectBestVoice<
+  T extends { name: string; lang: string; voiceURI?: string; localService?: boolean },
+>(
   voices: T[],
   lang: BibleLang | string,
   gender: VoiceGenderPref,
@@ -201,7 +240,7 @@ export function selectBestVoice<T extends { name: string; lang: string; localSer
   if (!voices.length) {
     return {
       voice: null,
-      genderMatched: true,
+      genderMatched: false,
       pitch: 1.0,
     };
   }
@@ -209,11 +248,11 @@ export function selectBestVoice<T extends { name: string; lang: string; localSer
   if (preferredVoiceURI) {
     const manual = voices.find(
       (v) =>
-        ('voiceURI' in v ? (v as { voiceURI?: string }).voiceURI : v.name) ===
-          preferredVoiceURI || v.name === preferredVoiceURI,
+        ('voiceURI' in v ? v.voiceURI : v.name) === preferredVoiceURI ||
+        v.name === preferredVoiceURI,
     );
     if (manual) {
-      const detected = inferVoiceGender(manual.name);
+      const detected = inferVoiceGender(manual.name, manual.voiceURI);
       const matched = detected === 'unknown' || detected === gender;
       return {
         voice: manual,
@@ -228,7 +267,7 @@ export function selectBestVoice<T extends { name: string; lang: string; localSer
 
   const scoreVoice = (v: T): number => {
     const n = v.name.toLowerCase();
-    const detected = inferVoiceGender(v.name);
+    const detected = inferVoiceGender(v.name, v.voiceURI);
     let score = 0;
 
     // 1. Gender match strictly dominates quality tiers so an Enhanced female voice
@@ -258,15 +297,18 @@ export function selectBestVoice<T extends { name: string; lang: string; localSer
   const best =
     [...candidates].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] ?? null;
   if (!best) {
-    return { voice: null, genderMatched: true, pitch: 1.0 };
+    return { voice: null, genderMatched: false, pitch: 1.0 };
   }
 
-  const bestDetected = inferVoiceGender(best.name);
-  const oppositeGender = bestDetected !== 'unknown' && bestDetected !== gender;
+  const bestDetected = inferVoiceGender(best.name, best.voiceURI);
+  const genderMatched =
+    gender === 'male'
+      ? bestDetected === 'male'
+      : bestDetected === 'female' || bestDetected === 'unknown';
   return {
     voice: best,
-    genderMatched: !oppositeGender,
-    pitch: oppositeGender ? (gender === 'male' ? 0.78 : 1.12) : 1.0,
+    genderMatched,
+    pitch: genderMatched ? 1.0 : gender === 'male' ? 0.78 : 1.12,
   };
 }
 
@@ -349,11 +391,12 @@ export function speakNarration(params: {
   onEnd?: () => void;
 }): VoiceSelectionResult<SpeechSynthesisVoice> | null {
   if (!isSpeechSupported() || !params.text.trim()) return null;
-  window.speechSynthesis.cancel();
+  if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+    window.speechSynthesis.cancel();
+  }
 
   const spokenText = normalizeTextForSpeech(params.text);
   const utterance = new SpeechSynthesisUtterance(spokenText);
-  utterance.lang = getLangBcp47(params.lang);
   utterance.rate = Math.max(0.6, Math.min(1.6, params.rate));
 
   const voices = window.speechSynthesis.getVoices();
@@ -363,9 +406,13 @@ export function speakNarration(params: {
     params.gender,
     params.preferredVoiceURI,
   );
+  const fallbackLang = getLangBcp47(params.lang);
   if (selection.voice) {
+    // Assign lang BEFORE voice so iOS Safari does not reset voice back to default locale
+    utterance.lang = selection.voice.lang || fallbackLang;
     utterance.voice = selection.voice;
-    utterance.lang = selection.voice.lang || utterance.lang;
+  } else {
+    utterance.lang = fallbackLang;
   }
   utterance.pitch = selection.pitch;
 

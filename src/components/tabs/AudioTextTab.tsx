@@ -10,7 +10,11 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  getNeuralVoiceDisplayName,
+  synthesizeShareableAudio,
+} from '../../services/audioExportService';
 import { t } from '../../services/i18n';
 import {
   getAvailableVoicesForLang,
@@ -64,6 +68,9 @@ interface AudioTextTabProps {
   copiedField: 'altText' | 'caption' | null;
 }
 
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
 export function AudioTextTab({
   uiLang,
   bibleLang,
@@ -98,6 +105,19 @@ export function AudioTextTab({
   const [speechRate, setSpeechRate] = useState<number>(1.0);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [spokenRange, setSpokenRange] = useState<[number, number] | null>(null);
+  const [previewAudioUrl, setPreviewAudioUrl] = useState<string | null>(null);
+  const [isSynthesizingPreview, setIsSynthesizingPreview] = useState(false);
+  const [previewDownloadPct, setPreviewDownloadPct] = useState<number | null>(
+    null,
+  );
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewAudioUrlRef = useRef<string | null>(null);
+  const previewCacheKeyRef = useRef<string | null>(null);
+  const activeSynthKeyRef = useRef<string | null>(null);
+  const previewRequestIdRef = useRef(0);
+  const isUnlockingAudioRef = useRef(false);
 
   const hasVerse = Boolean(verseText.trim() && reference.trim());
   const transcriptText = hasVerse
@@ -105,18 +125,40 @@ export function AudioTextTab({
     : '';
   const speechSupported = isSpeechSupported();
 
+  const clearCachedPreviewAudio = () => {
+    const audio = previewAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    }
+    if (previewAudioUrlRef.current) {
+      URL.revokeObjectURL(previewAudioUrlRef.current);
+      previewAudioUrlRef.current = null;
+    }
+    previewCacheKeyRef.current = null;
+    setPreviewAudioUrl(null);
+  };
+
   useEffect(() => {
     const syncVoices = () => {
       setAvailableVoices(getAvailableVoicesForLang(bibleLang));
     };
     syncVoices();
+    const retryShort = window.setTimeout(syncVoices, 250);
+    const retryLong = window.setTimeout(syncVoices, 1000);
     if (speechSupported && 'addEventListener' in window.speechSynthesis) {
       window.speechSynthesis.addEventListener('voiceschanged', syncVoices);
       return () => {
+        window.clearTimeout(retryShort);
+        window.clearTimeout(retryLong);
         window.speechSynthesis.removeEventListener('voiceschanged', syncVoices);
       };
     }
-    return undefined;
+    return () => {
+      window.clearTimeout(retryShort);
+      window.clearTimeout(retryLong);
+    };
   }, [bibleLang, speechSupported]);
 
   useEffect(() => {
@@ -124,7 +166,32 @@ export function AudioTextTab({
   }, [bibleLang, voiceGender]);
 
   useEffect(() => {
-    return () => stopSpeech();
+    const expectedKey =
+      voiceGender === 'male' && transcriptText
+        ? `${bibleLang}|male|${transcriptText}`
+        : null;
+    if (
+      activeSynthKeyRef.current &&
+      activeSynthKeyRef.current !== expectedKey
+    ) {
+      previewRequestIdRef.current += 1;
+      activeSynthKeyRef.current = null;
+      setIsSynthesizingPreview(false);
+      setPreviewDownloadPct(null);
+    }
+    if (previewCacheKeyRef.current && previewCacheKeyRef.current !== expectedKey) {
+      clearCachedPreviewAudio();
+      setIsSpeaking(false);
+    }
+    setPreviewNotice(null);
+  }, [bibleLang, voiceGender, transcriptText]);
+
+  useEffect(() => {
+    return () => {
+      previewRequestIdRef.current += 1;
+      stopSpeech();
+      clearCachedPreviewAudio();
+    };
   }, []);
 
   const currentSelection = selectBestVoice(
@@ -134,12 +201,172 @@ export function AudioTextTab({
     preferredVoiceURI || undefined,
   );
 
+  const usesNeuralMaleAuto = voiceGender === 'male' && !preferredVoiceURI;
+  const canPreview =
+    hasVerse && (usesNeuralMaleAuto || speechSupported);
+
+  const stopAllPreview = () => {
+    previewRequestIdRef.current += 1;
+    activeSynthKeyRef.current = null;
+    stopSpeech();
+    const audio = previewAudioRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setIsSpeaking(false);
+    setIsSynthesizingPreview(false);
+    setPreviewDownloadPct(null);
+    setSpokenRange(null);
+  };
+
+  const unlockPreviewAudioSync = () => {
+    const audio = previewAudioRef.current;
+    if (!audio) return;
+    isUnlockingAudioRef.current = true;
+    try {
+      audio.src = SILENT_WAV_DATA_URI;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            audio.pause();
+            isUnlockingAudioRef.current = false;
+          })
+          .catch(() => {
+            isUnlockingAudioRef.current = false;
+          });
+      } else {
+        isUnlockingAudioRef.current = false;
+      }
+    } catch {
+      isUnlockingAudioRef.current = false;
+    }
+  };
+
+  const playNeuralMalePreview = async (rate: number) => {
+    if (!transcriptText) return;
+    const reqId = ++previewRequestIdRef.current;
+    const cacheKey = `${bibleLang}|male|${transcriptText}`;
+    activeSynthKeyRef.current = cacheKey;
+    setPreviewNotice(null);
+    setSpokenRange(null);
+
+    const audio = previewAudioRef.current;
+
+    if (
+      previewAudioUrlRef.current &&
+      previewCacheKeyRef.current === cacheKey &&
+      audio
+    ) {
+      audio.src = previewAudioUrlRef.current;
+      audio.currentTime = 0;
+      audio.playbackRate = rate;
+      setIsSpeaking(true);
+      try {
+        await audio.play();
+      } catch {
+        if (previewRequestIdRef.current === reqId) {
+          setIsSpeaking(false);
+          setPreviewNotice(t(uiLang, 'preview_tap_to_play_hint'));
+        }
+      }
+      return;
+    }
+
+    // Unlock HTML5 audio synchronously inside user gesture for iOS Safari
+    unlockPreviewAudioSync();
+    setIsSynthesizingPreview(true);
+    setPreviewDownloadPct(null);
+
+    try {
+      const result = await synthesizeShareableAudio({
+        text: transcriptText,
+        lang: bibleLang,
+        gender: 'male',
+        filenameBase: reference || 'preview',
+        onDownloadProgress: (pct) => {
+          if (previewRequestIdRef.current === reqId) {
+            setPreviewDownloadPct(pct);
+          }
+        },
+      });
+
+      if (previewRequestIdRef.current !== reqId) return;
+
+      clearCachedPreviewAudio();
+      const url = URL.createObjectURL(result.blob);
+      previewAudioUrlRef.current = url;
+      previewCacheKeyRef.current = cacheKey;
+      setPreviewAudioUrl(url);
+      setIsSynthesizingPreview(false);
+      setPreviewDownloadPct(null);
+
+      const targetAudio = previewAudioRef.current;
+      if (!targetAudio) return;
+      targetAudio.src = url;
+      targetAudio.currentTime = 0;
+      targetAudio.playbackRate = rate;
+      setIsSpeaking(true);
+      try {
+        await targetAudio.play();
+      } catch {
+        if (previewRequestIdRef.current === reqId) {
+          setIsSpeaking(false);
+          setPreviewNotice(t(uiLang, 'preview_tap_to_play_hint'));
+        }
+      }
+    } catch {
+      if (previewRequestIdRef.current !== reqId) return;
+      setIsSynthesizingPreview(false);
+      setPreviewDownloadPct(null);
+      setPreviewNotice(t(uiLang, 'preview_neural_offline_fallback'));
+
+      if (speechSupported) {
+        setIsSpeaking(true);
+        const fallbackRes = speakNarration({
+          text: transcriptText,
+          lang: bibleLang,
+          rate,
+          gender: 'male',
+          onWordRange: setSpokenRange,
+          onEnd: () => {
+            if (previewRequestIdRef.current === reqId) {
+              setIsSpeaking(false);
+              setSpokenRange(null);
+            }
+          },
+        });
+        if (!fallbackRes) {
+          setIsSpeaking(false);
+        }
+      }
+    }
+  };
+
   const startNarration = (
     gender: VoiceGenderPref,
     rate: number,
     voiceURI: string,
   ) => {
     if (!transcriptText) return;
+    if (gender === 'male' && !voiceURI) {
+      stopSpeech();
+      void playNeuralMalePreview(rate);
+      return;
+    }
+
+    previewRequestIdRef.current += 1;
+    activeSynthKeyRef.current = null;
+    setIsSynthesizingPreview(false);
+    setPreviewDownloadPct(null);
+    const audio = previewAudioRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+
+    setPreviewNotice(null);
     setIsSpeaking(true);
     const result = speakNarration({
       text: transcriptText,
@@ -159,33 +386,42 @@ export function AudioTextTab({
   };
 
   const handleToggleSpeech = () => {
-    if (isSpeaking) {
-      stopSpeech();
-      setIsSpeaking(false);
-      setSpokenRange(null);
+    if (isSpeaking || isSynthesizingPreview) {
+      stopAllPreview();
       return;
     }
     startNarration(voiceGender, speechRate, preferredVoiceURI);
   };
 
   const handleSelectGender = (nextGender: VoiceGenderPref) => {
+    const wasActive = isSpeaking || isSynthesizingPreview;
+    stopAllPreview();
     onChangeVoiceGender(nextGender);
     setPreferredVoiceURI('');
-    if (isSpeaking) {
+    setPreviewNotice(null);
+    if (wasActive) {
       startNarration(nextGender, speechRate, '');
     }
   };
 
   const handleSelectRate = (nextRate: number) => {
     setSpeechRate(nextRate);
+    const audio = previewAudioRef.current;
+    if (usesNeuralMaleAuto && audio && !audio.paused) {
+      audio.playbackRate = nextRate;
+      return;
+    }
     if (isSpeaking) {
       startNarration(voiceGender, nextRate, preferredVoiceURI);
     }
   };
 
   const handleSelectManualVoice = (uri: string) => {
+    const wasActive = isSpeaking || isSynthesizingPreview;
+    stopAllPreview();
     setPreferredVoiceURI(uri);
-    if (isSpeaking) {
+    setPreviewNotice(null);
+    if (wasActive) {
       startNarration(voiceGender, speechRate, uri);
     }
   };
@@ -542,8 +778,9 @@ export function AudioTextTab({
           </div>
         </div>
 
-        {/* Specific voice picker when voices are exposed by browser */}
-        {speechSupported && availableVoices.length > 0 && (
+        {/* Specific voice picker when voices are exposed by browser or Neural Male is active */}
+        {((speechSupported && availableVoices.length > 0) ||
+          voiceGender === 'male') && (
           <label className="mt-2.5 block">
             <span className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
               {t(uiLang, 'voice_select_label')}
@@ -554,11 +791,12 @@ export function AudioTextTab({
               className="min-h-[38px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)]"
             >
               <option value="">
-                {t(uiLang, 'voice_auto_option')}
-                {currentSelection.voice ? ` — ${currentSelection.voice.name}` : ''}
+                {voiceGender === 'male'
+                  ? `${t(uiLang, 'voice_auto_option')} — ${t(uiLang, 'voice_neural_male_auto', { model: getNeuralVoiceDisplayName(bibleLang, 'male') })}`
+                  : `${t(uiLang, 'voice_auto_option')}${currentSelection.voice ? ` — ${currentSelection.voice.name}` : ''}`}
               </option>
               {availableVoices.map((v) => {
-                const tag = inferVoiceGender(v.name);
+                const tag = inferVoiceGender(v.name, v.voiceURI);
                 const genderBadge =
                   tag === 'male'
                     ? ` (${t(uiLang, 'gender_male')})`
@@ -575,22 +813,39 @@ export function AudioTextTab({
           </label>
         )}
 
-        {speechSupported &&
+        {usesNeuralMaleAuto ? (
+          <p className="mt-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-[11px] leading-snug text-[var(--text-secondary)]">
+            {t(uiLang, 'voice_neural_male_badge')}
+          </p>
+        ) : (
+          speechSupported &&
           availableVoices.length > 0 &&
           voiceGender === 'male' &&
           !currentSelection.genderMatched && (
             <p className="mt-2 rounded-xl border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2 text-[11px] leading-snug text-[var(--status-warn-text)]">
               {t(uiLang, 'voice_fallback_male_hint')}
             </p>
-          )}
+          )
+        )}
 
         <button
           type="button"
-          disabled={!speechSupported || !hasVerse}
+          disabled={!canPreview}
           onClick={handleToggleSpeech}
           className="mt-3 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-50"
         >
-          {isSpeaking ? (
+          {isSynthesizingPreview ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-primary)]" />
+              <span>
+                {previewDownloadPct !== null
+                  ? t(uiLang, 'downloading_voice_model', {
+                      pct: previewDownloadPct,
+                    })
+                  : t(uiLang, 'synthesizing_audio_msg')}
+              </span>
+            </>
+          ) : isSpeaking ? (
             <>
               <Square className="h-4 w-4 text-[var(--accent-primary)]" />
               <span>{t(uiLang, 'stop_audio_btn')}</span>
@@ -603,7 +858,33 @@ export function AudioTextTab({
           )}
         </button>
 
-        {!speechSupported && (
+        <audio
+          ref={previewAudioRef}
+          playsInline
+          controls={Boolean(previewAudioUrl)}
+          className={previewAudioUrl ? 'mt-2.5 h-10 w-full' : 'hidden'}
+          onPlay={() => {
+            if (isUnlockingAudioRef.current) return;
+            setIsSpeaking(true);
+            setPreviewNotice(null);
+          }}
+          onPause={() => {
+            if (isUnlockingAudioRef.current) return;
+            setIsSpeaking(false);
+          }}
+          onEnded={() => {
+            if (isUnlockingAudioRef.current) return;
+            setIsSpeaking(false);
+          }}
+        />
+
+        {previewNotice && (
+          <p className="mt-2 rounded-xl border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2 text-[11px] leading-snug text-[var(--status-warn-text)]">
+            {previewNotice}
+          </p>
+        )}
+
+        {!canPreview && !speechSupported && voiceGender !== 'male' && (
           <p className="mt-2 text-xs text-[var(--text-secondary)]">
             {t(uiLang, 'speech_unavailable_msg')}
           </p>

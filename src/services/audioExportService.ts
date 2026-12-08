@@ -16,6 +16,19 @@ export function getNeuralVoiceId(
   return gender === 'male' ? 'pt_BR-faber-medium' : 'pt_BR-edresson-low';
 }
 
+export function getNeuralVoiceDisplayName(
+  lang: BibleLang,
+  gender: VoiceGenderPref,
+): string {
+  if (lang === 'en') {
+    return gender === 'male' ? 'Neural Male (HFC)' : 'Neural Female (HFC)';
+  }
+  if (lang === 'es') {
+    return gender === 'male' ? 'Neural Male (DaveFX)' : 'Neural Female (MLS)';
+  }
+  return gender === 'male' ? 'Neural Male (Faber)' : 'Neural (Edresson)';
+}
+
 export interface SynthesizedAudioResult {
   blob: Blob;
   voiceId: VoiceId;

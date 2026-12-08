@@ -21,7 +21,10 @@ import {
   suggestSafestTextColor,
   worstCaseCvdContrast,
 } from '../contrast';
-import { getNeuralVoiceId } from '../audioExportService';
+import {
+  getNeuralVoiceDisplayName,
+  getNeuralVoiceId,
+} from '../audioExportService';
 import { highlightKey, setRangeHighlight } from '../highlightStore';
 import { injectPngDescription } from '../pngMetadata';
 import { composeShareText } from '../shareService';
@@ -142,6 +145,21 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     expect(inferVoiceGender('Daniel (Enhanced)')).toBe('male');
     expect(inferVoiceGender('Luciana')).toBe('female');
     expect(inferVoiceGender('Felipe')).toBe('male');
+    expect(
+      inferVoiceGender(
+        'Português (Brasil)',
+        'com.apple.voice.compact.pt-BR.Felipe',
+      ),
+    ).toBe('male');
+
+    expect(selectBestVoice([], 'pt', 'male').genderMatched).toBe(false);
+    expect(
+      selectBestVoice(
+        [{ name: 'Google português do Brasil', lang: 'pt-BR' }],
+        'pt',
+        'male',
+      ).genderMatched,
+    ).toBe(false);
 
     const ptVoices = [
       { name: 'Luciana (Enhanced)', lang: 'pt-BR', localService: true },
@@ -183,6 +201,9 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     expect(getNeuralVoiceId('es', 'male')).toBe('es_ES-davefx-medium');
     expect(getNeuralVoiceId('pt', 'male')).toBe('pt_BR-faber-medium');
     expect(getNeuralVoiceId('pt', 'female')).toBe('pt_BR-edresson-low');
+    expect(getNeuralVoiceDisplayName('pt', 'male')).toContain('Male');
+    expect(getNeuralVoiceDisplayName('en', 'male')).toContain('Male');
+    expect(getNeuralVoiceDisplayName('es', 'male')).toContain('Male');
   });
 
   it('applies and removes 4-color highlights across single verses and ranges', () => {
