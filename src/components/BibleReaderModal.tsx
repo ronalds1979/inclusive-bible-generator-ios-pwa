@@ -158,8 +158,8 @@ export function BibleReaderModal({
       className="fixed inset-0 z-50 flex flex-col bg-[var(--bg-page)]"
     >
       {/* Top Bar */}
-      <div className="pt-safe border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+      <div className="header-safe-top border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 pb-3">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 pt-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <BookOpen className="h-5 w-5 shrink-0 text-[var(--accent-primary)]" />
             <div className="min-w-0">

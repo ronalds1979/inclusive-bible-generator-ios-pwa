@@ -89,8 +89,16 @@ body {
 .pt-safe {
   padding-top: max(env(safe-area-inset-top, 0px), 0px);
 }
+.header-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@media (display-mode: standalone) {
+  .header-safe-top {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + 14px);
+  }
+}
 .pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
 }
 .px-safe {
   padding-left: env(safe-area-inset-left, 0px);

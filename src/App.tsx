@@ -187,7 +187,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  // Reflect accessibility & theme classes onto <html>
+  // Reflect accessibility & theme classes onto <html> and sync Safari theme-color
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);
@@ -199,6 +199,15 @@ export default function App() {
         : uiLang.startsWith('Español')
           ? 'es'
           : 'pt-BR';
+
+    const surfaceHex = isDark
+      ? isHighContrast
+        ? '#0A0A0A'
+        : '#131C31'
+      : '#FFFFFF';
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((meta) => meta.setAttribute('content', surfaceHex));
   }, [isDark, isHighContrast, isColorBlindUi, uiLang]);
 
   // Persist user preferences

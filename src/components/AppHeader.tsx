@@ -52,7 +52,7 @@ export function AppHeader({
   };
 
   return (
-    <header className="pt-safe sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/88 backdrop-blur-md">
+    <header className="header-safe-top sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <img
