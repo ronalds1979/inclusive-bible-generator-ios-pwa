@@ -104,6 +104,8 @@ function startClipboardCopy(text: string): Promise<boolean> {
 export async function shareVerseCard(params: {
   pngBlob: Blob;
   filename: string;
+  videoBlob?: Blob;
+  videoFilename?: string;
   audioBlob?: Blob;
   audioFilename?: string;
   altText: string;
@@ -120,24 +122,21 @@ export async function shareVerseCard(params: {
     caption: params.caption,
   });
 
-  const imageFile = new File([params.pngBlob], params.filename, {
-    type: 'image/png',
-  });
-  const audioFile =
-    params.audioBlob && params.audioBlob.size > 0 && params.audioFilename
-      ? new File([params.audioBlob], params.audioFilename, {
-          type: 'audio/wav',
-        })
-      : null;
-
   // Omit `title` and `text` when sharing media files so iOS Safari UIActivityViewController
-  // treats the payload strictly as media attachments rather than stripping files for text-only share sheets.
-  // Also invoke navigator.share() before any await so user gesture activation never expires.
-  if (audioFile) {
-    const multiFiles = [imageFile, audioFile];
-    if (canShareFiles(multiFiles)) {
+  // treats the payload strictly as media attachments, and invoke navigator.share() before
+  // any await so user gesture activation never expires.
+  // Priority 1: Single MP4 video (image + audio muxed) — accepted natively by WhatsApp/Messages/Instagram.
+  if (
+    params.videoBlob &&
+    params.videoBlob.size > 1024 &&
+    params.videoFilename
+  ) {
+    const videoFile = new File([params.videoBlob], params.videoFilename, {
+      type: params.videoBlob.type || 'video/mp4',
+    });
+    if (canShareFiles([videoFile])) {
       try {
-        const sharePromise = navigator.share({ files: multiFiles });
+        const sharePromise = navigator.share({ files: [videoFile] });
         const copyPromise = startClipboardCopy(shareText);
         await sharePromise;
         return {
@@ -155,10 +154,26 @@ export async function shareVerseCard(params: {
             audioSharedInline: false,
           };
         }
-        // Fall through if target OS/browser rejected heterogeneous [png, wav] payload
       }
     }
-    triggerBlobDownload(audioFile, audioFile.name);
+
+    const copiedText = await copyTextToClipboard(shareText);
+    triggerBlobDownload(params.videoBlob, params.videoFilename);
+    return {
+      outcome: 'downloaded',
+      copiedText,
+      shareText,
+      audioSharedInline: true,
+    };
+  }
+
+  // Priority 2: Single PNG image — never pass heterogeneous [PNG, WAV] arrays to navigator.share,
+  // which causes WhatsApp on iOS to reject the attachment and error with "Can't send empty message".
+  const imageFile = new File([params.pngBlob], params.filename, {
+    type: 'image/png',
+  });
+  if (params.audioBlob && params.audioBlob.size > 0 && params.audioFilename) {
+    triggerBlobDownload(params.audioBlob, params.audioFilename);
   }
 
   if (canShareFiles([imageFile])) {

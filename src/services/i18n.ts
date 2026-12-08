@@ -109,6 +109,10 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     voice_neural_male_badge: 'Uses built-in natural Neural Male voice (cached offline after first play).',
     share_image_only_btn: 'Share Image',
     ready_to_share_tip: 'Alt-Text & Caption are copied automatically so you can paste them after picking an app. If an app accepts one file type at a time, share Image and Audio separately.',
+    creating_video_msg: 'Creating video with audio...',
+    share_video_btn: 'Share Video (Image + Audio)',
+    download_video_btn: 'Download Video (.mp4)',
+    video_shared_notice: 'Video ready! Alt-Text & Caption copied to clipboard — paste in WhatsApp or your app.',
   },
   'pt-BR': {
     app_title: 'Bíblia Inclusiva',
@@ -200,6 +204,10 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     voice_neural_male_badge: 'Usa voz masculina neural natural integrada (salva offline após a primeira reprodução).',
     share_image_only_btn: 'Compartilhar Imagem',
     ready_to_share_tip: 'Alt-Text e Legenda são copiados automaticamente para você colar no app escolhido. Se o app aceitar um tipo de arquivo por vez, compartilhe Imagem e Áudio separadamente.',
+    creating_video_msg: 'Criando vídeo com áudio...',
+    share_video_btn: 'Compartilhar Vídeo (Imagem + Áudio)',
+    download_video_btn: 'Baixar Vídeo (.mp4)',
+    video_shared_notice: 'Vídeo pronto! Alt-Text e Legenda copiados — cole no WhatsApp ou no app escolhido.',
   },
   es: {
     app_title: 'Biblia Inclusiva',
@@ -292,6 +300,10 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     voice_neural_male_badge: 'Usa voz masculina neural natural integrada (guardada sin conexión tras la primera reproducción).',
     share_image_only_btn: 'Compartir Imagen',
     ready_to_share_tip: 'El Texto Alternativo y el Pie se copian automáticamente para pegarlos en la app elegida. Si una app acepta un solo tipo de archivo a la vez, comparte Imagen y Audio por separado.',
+    creating_video_msg: 'Creando video con audio...',
+    share_video_btn: 'Compartir Video (Imagen + Audio)',
+    download_video_btn: 'Descargar Video (.mp4)',
+    video_shared_notice: '¡Video listo! Texto Alternativo y Pie copiados — pégalos en WhatsApp o en tu app.',
   },
 };
 

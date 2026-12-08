@@ -39,6 +39,9 @@ export interface GeneratedMediaBundle {
   audioBlob?: Blob;
   audioFilename?: string;
   audioUrl?: string;
+  videoBlob?: Blob;
+  videoFilename?: string;
+  videoUrl?: string;
 }
 
 interface AudioTextTabProps {
@@ -58,6 +61,7 @@ interface AudioTextTabProps {
   voiceGender: VoiceGenderPref;
   onChangeVoiceGender: (gender: VoiceGenderPref) => void;
   isExporting: boolean;
+  isMuxingVideo: boolean;
   audioDownloadPct: number | null;
   generatedMedia: GeneratedMediaBundle | null;
   onGenerateAndShare: () => void;
@@ -66,6 +70,7 @@ interface AudioTextTabProps {
   onShareAudioOnly: () => void;
   onDownloadPng: () => void;
   onDownloadAudio: () => void;
+  onDownloadVideo: () => void;
   onCopyField: (field: 'altText' | 'caption', value: string) => void;
   copiedField: 'altText' | 'caption' | null;
 }
@@ -90,6 +95,7 @@ export function AudioTextTab({
   voiceGender,
   onChangeVoiceGender,
   isExporting,
+  isMuxingVideo,
   audioDownloadPct,
   generatedMedia,
   onGenerateAndShare,
@@ -98,6 +104,7 @@ export function AudioTextTab({
   onShareAudioOnly,
   onDownloadPng,
   onDownloadAudio,
+  onDownloadVideo,
   onCopyField,
   copiedField,
 }: AudioTextTabProps) {
@@ -579,15 +586,17 @@ export function AudioTextTab({
               <Share className="h-4 w-4" />
             )}
             <span>
-              {isExporting && audioDownloadPct !== null
-                ? t(uiLang, 'downloading_voice_model', {
-                    pct: audioDownloadPct,
-                  })
-                : isExporting && includeAudio
-                  ? t(uiLang, 'synthesizing_audio_msg')
-                  : includeAudio
-                    ? t(uiLang, 'generate_with_audio_btn')
-                    : t(uiLang, 'generate_btn')}
+              {isExporting && isMuxingVideo
+                ? t(uiLang, 'creating_video_msg')
+                : isExporting && audioDownloadPct !== null
+                  ? t(uiLang, 'downloading_voice_model', {
+                      pct: audioDownloadPct,
+                    })
+                  : isExporting && includeAudio
+                    ? t(uiLang, 'synthesizing_audio_msg')
+                    : includeAudio
+                      ? t(uiLang, 'generate_with_audio_btn')
+                      : t(uiLang, 'generate_btn')}
             </span>
           </button>
 
@@ -602,19 +611,31 @@ export function AudioTextTab({
           </button>
         </div>
 
-        {/* Ready-to-share panel when Audio + Image bundle is synthesized */}
-        {generatedMedia?.audioBlob && generatedMedia.audioUrl && (
+        {/* Ready-to-share panel when Video or Audio + Image bundle is synthesized */}
+        {(generatedMedia?.videoUrl ||
+          (generatedMedia?.audioBlob && generatedMedia.audioUrl)) && (
           <div className="space-y-3 rounded-2xl border border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] p-3.5 text-[var(--status-pass-text)]">
             <div className="flex items-center gap-2 text-xs font-bold">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{t(uiLang, 'ready_to_share_title')}</span>
             </div>
 
-            <audio
-              controls
-              src={generatedMedia.audioUrl}
-              className="h-10 w-full"
-            />
+            {generatedMedia.videoUrl ? (
+              <video
+                controls
+                playsInline
+                src={generatedMedia.videoUrl}
+                className="max-h-56 w-full rounded-xl bg-black"
+              />
+            ) : (
+              generatedMedia.audioUrl && (
+                <audio
+                  controls
+                  src={generatedMedia.audioUrl}
+                  className="h-10 w-full"
+                />
+              )
+            )}
 
             <button
               type="button"
@@ -622,7 +643,11 @@ export function AudioTextTab({
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-bold text-[var(--accent-text)]"
             >
               <Share className="h-3.5 w-3.5" />
-              <span>{t(uiLang, 'share_image_and_audio_btn')}</span>
+              <span>
+                {generatedMedia.videoBlob
+                  ? t(uiLang, 'share_video_btn')
+                  : t(uiLang, 'share_image_and_audio_btn')}
+              </span>
             </button>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -634,14 +659,25 @@ export function AudioTextTab({
                 <Share className="h-3.5 w-3.5" />
                 <span>{t(uiLang, 'share_image_only_btn')}</span>
               </button>
-              <button
-                type="button"
-                onClick={onShareAudioOnly}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
-              >
-                <Share className="h-3.5 w-3.5" />
-                <span>{t(uiLang, 'share_audio_only_btn')}</span>
-              </button>
+              {generatedMedia.videoBlob ? (
+                <button
+                  type="button"
+                  onClick={onDownloadVideo}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{t(uiLang, 'download_video_btn')}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onShareAudioOnly}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
+                >
+                  <Share className="h-3.5 w-3.5" />
+                  <span>{t(uiLang, 'share_audio_only_btn')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onDownloadAudio}

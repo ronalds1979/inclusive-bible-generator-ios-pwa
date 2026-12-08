@@ -48,6 +48,7 @@ import {
   buildSpokenNarrationText,
   type VoiceGenderPref,
 } from './services/ttsService';
+import { muxImageAndAudioToVideo } from './services/videoMuxService';
 import {
   DEFAULT_STYLE_OPTIONS,
   PRESET_COLORS,
@@ -188,12 +189,14 @@ export default function App() {
     null,
   );
   const [isExporting, setIsExporting] = useState(false);
+  const [isMuxingVideo, setIsMuxingVideo] = useState(false);
   const [includeAudio, setIncludeAudio] = useState(false);
   const [voiceGender, setVoiceGender] = useState<VoiceGenderPref>('female');
   const [audioDownloadPct, setAudioDownloadPct] = useState<number | null>(null);
   const [generatedMedia, setGeneratedMedia] =
     useState<GeneratedMediaBundle | null>(null);
   const generatedAudioUrlRef = useRef<string | null>(null);
+  const generatedVideoUrlRef = useRef<string | null>(null);
 
   // Modals & toast
   const [visionModalOpen, setVisionModalOpen] = useState(false);
@@ -595,12 +598,35 @@ export default function App() {
   const handleGenerateAndShare = async () => {
     if (!verseText.trim() || !reference.trim()) return;
     setIsExporting(true);
+    setIsMuxingVideo(false);
     setAudioDownloadPct(null);
     if (generatedAudioUrlRef.current) {
       URL.revokeObjectURL(generatedAudioUrlRef.current);
       generatedAudioUrlRef.current = null;
     }
+    if (generatedVideoUrlRef.current) {
+      URL.revokeObjectURL(generatedVideoUrlRef.current);
+      generatedVideoUrlRef.current = null;
+    }
     setGeneratedMedia(null);
+
+    let gestureAudioCtx: AudioContext | null = null;
+    if (includeAudio && typeof window !== 'undefined') {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (AudioCtx) {
+        try {
+          gestureAudioCtx = new AudioCtx();
+          if (gestureAudioCtx.state === 'suspended') {
+            void gestureAudioCtx.resume().catch(() => {});
+          }
+        } catch {
+          gestureAudioCtx = null;
+        }
+      }
+    }
 
     try {
       const pngBlob = await exportVerseCardPngBlob(renderConfig, altText);
@@ -624,7 +650,7 @@ export default function App() {
         return;
       }
 
-      // When audio is included, synthesize .wav first and present a ready-to-share bundle
+      // When audio is included, synthesize .wav and mux into a single WhatsApp-compatible .mp4 video
       // so the final navigator.share() runs directly on a fresh user tap without async expiry.
       try {
         const audioRes = await synthesizeShareableAudio({
@@ -636,12 +662,37 @@ export default function App() {
         });
         const audioUrl = URL.createObjectURL(audioRes.blob);
         generatedAudioUrlRef.current = audioUrl;
+
+        setIsMuxingVideo(true);
+        let muxedVideo: { blob: Blob; filename: string } | null = null;
+        try {
+          muxedVideo = await muxImageAndAudioToVideo({
+            pngBlob,
+            audioBlob: audioRes.blob,
+            filenameBase: reference || 'verse',
+            audioContext: gestureAudioCtx,
+          });
+        } catch {
+          muxedVideo = null;
+        } finally {
+          setIsMuxingVideo(false);
+        }
+
+        let videoUrl: string | undefined;
+        if (muxedVideo) {
+          videoUrl = URL.createObjectURL(muxedVideo.blob);
+          generatedVideoUrlRef.current = videoUrl;
+        }
+
         setGeneratedMedia({
           pngBlob,
           pngFilename,
           audioBlob: audioRes.blob,
           audioFilename: audioRes.filename,
           audioUrl,
+          videoBlob: muxedVideo?.blob,
+          videoFilename: muxedVideo?.filename,
+          videoUrl,
         });
         showToast(t(uiLang, 'ready_to_share_title'));
       } catch {
@@ -649,6 +700,10 @@ export default function App() {
         showToast(t(uiLang, 'audio_generation_error'));
       }
     } finally {
+      if (gestureAudioCtx && gestureAudioCtx.state !== 'closed') {
+        void gestureAudioCtx.close().catch(() => {});
+      }
+      setIsMuxingVideo(false);
       setAudioDownloadPct(null);
       setIsExporting(false);
     }
@@ -659,6 +714,8 @@ export default function App() {
     const res = await shareVerseCard({
       pngBlob: generatedMedia.pngBlob,
       filename: generatedMedia.pngFilename,
+      videoBlob: generatedMedia.videoBlob,
+      videoFilename: generatedMedia.videoFilename,
       audioBlob: generatedMedia.audioBlob,
       audioFilename: generatedMedia.audioFilename,
       altText,
@@ -667,12 +724,18 @@ export default function App() {
     });
     if (res.outcome === 'shared') {
       showToast(
-        generatedMedia.audioBlob && !res.audioSharedInline
-          ? t(uiLang, 'audio_shared_fallback_msg')
-          : t(uiLang, 'share_copied_notice'),
+        generatedMedia.videoBlob
+          ? t(uiLang, 'video_shared_notice')
+          : generatedMedia.audioBlob && !res.audioSharedInline
+            ? t(uiLang, 'audio_shared_fallback_msg')
+            : t(uiLang, 'share_copied_notice'),
       );
     } else if (res.outcome === 'downloaded') {
-      showToast(t(uiLang, 'share_fallback_downloaded'));
+      showToast(
+        generatedMedia.videoBlob
+          ? t(uiLang, 'video_shared_notice')
+          : t(uiLang, 'share_fallback_downloaded'),
+      );
     } else {
       showToast(t(uiLang, 'share_cancelled_notice'));
     }
@@ -718,6 +781,12 @@ export default function App() {
     showToast(t(uiLang, 'success_msg'));
   };
 
+  const handleDownloadVideo = () => {
+    if (!generatedMedia?.videoBlob || !generatedMedia.videoFilename) return;
+    triggerBlobDownload(generatedMedia.videoBlob, generatedMedia.videoFilename);
+    showToast(t(uiLang, 'success_msg'));
+  };
+
   const handleDownloadPng = async () => {
     if (!verseText.trim() || !reference.trim()) return;
     setIsExporting(true);
@@ -737,6 +806,10 @@ export default function App() {
     if (generatedAudioUrlRef.current) {
       URL.revokeObjectURL(generatedAudioUrlRef.current);
       generatedAudioUrlRef.current = null;
+    }
+    if (generatedVideoUrlRef.current) {
+      URL.revokeObjectURL(generatedVideoUrlRef.current);
+      generatedVideoUrlRef.current = null;
     }
     setGeneratedMedia(null);
   }, [
@@ -758,6 +831,9 @@ export default function App() {
     return () => {
       if (generatedAudioUrlRef.current) {
         URL.revokeObjectURL(generatedAudioUrlRef.current);
+      }
+      if (generatedVideoUrlRef.current) {
+        URL.revokeObjectURL(generatedVideoUrlRef.current);
       }
     };
   }, []);
@@ -982,6 +1058,7 @@ export default function App() {
                   voiceGender={voiceGender}
                   onChangeVoiceGender={setVoiceGender}
                   isExporting={isExporting}
+                  isMuxingVideo={isMuxingVideo}
                   audioDownloadPct={audioDownloadPct}
                   generatedMedia={generatedMedia}
                   onGenerateAndShare={() => void handleGenerateAndShare()}
@@ -990,6 +1067,7 @@ export default function App() {
                   onShareAudioOnly={() => void handleShareAudioOnly()}
                   onDownloadPng={() => void handleDownloadPng()}
                   onDownloadAudio={handleDownloadAudio}
+                  onDownloadVideo={handleDownloadVideo}
                   onCopyField={(f, v) => void handleCopyField(f, v)}
                   copiedField={copiedField}
                 />

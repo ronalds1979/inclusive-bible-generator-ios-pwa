@@ -39,6 +39,7 @@ import {
   normalizeTextForSpeech,
   selectBestVoice,
 } from '../ttsService';
+import { computeEvenVideoDimensions } from '../videoMuxService';
 
 describe('Book mapping and reference parsing', () => {
   it('resolves all 66 canonical books in pt, en, and es', () => {
@@ -281,7 +282,20 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     expect(map[highlightKey(19, 23, 1)]).toBe('green');
   });
 
-  it('shares PNG and WAV files without text or title keys so iOS keeps media attachments', async () => {
+  it('computes even video dimensions capped for WhatsApp/H.264 compatibility', () => {
+    const portrait = computeEvenVideoDimensions(1080, 1920, 1080);
+    expect(portrait).toEqual({ width: 608, height: 1080 });
+    expect(portrait.width % 2).toBe(0);
+    expect(portrait.height % 2).toBe(0);
+
+    const odd = computeEvenVideoDimensions(701, 351, 1080);
+    expect(odd.width % 2).toBe(0);
+    expect(odd.height % 2).toBe(0);
+    expect(odd.width).toBeGreaterThanOrEqual(700);
+    expect(odd.height).toBeGreaterThanOrEqual(350);
+  });
+
+  it('shares a single MP4 video when available and never passes heterogeneous [PNG, WAV] arrays', async () => {
     const shareMock = vi.fn().mockResolvedValue(undefined);
     const canShareMock = vi.fn().mockReturnValue(true);
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
@@ -292,6 +306,19 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
       clipboard: { writeText: writeTextMock },
     });
 
+    const linkClick = vi.fn();
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => ({ href: '', download: '', click: linkClick })),
+      body: {
+        appendChild: vi.fn(),
+        removeChild: vi.fn(),
+      },
+    });
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:mock');
+    URL.revokeObjectURL = vi.fn();
+
     try {
       const pngBlob = new Blob([new Uint8Array([137, 80, 78, 71])], {
         type: 'image/png',
@@ -299,8 +326,40 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
       const audioBlob = new Blob([new Uint8Array([82, 73, 70, 70])], {
         type: 'audio/wav',
       });
+      const videoBlob = new Blob([new Uint8Array(2048)], {
+        type: 'video/mp4',
+      });
 
-      const bundleRes = await shareVerseCard({
+      const videoRes = await shareVerseCard({
+        pngBlob,
+        filename: 'verse.png',
+        videoBlob,
+        videoFilename: 'verse.mp4',
+        audioBlob,
+        audioFilename: 'verse.wav',
+        altText: 'Mountain sunrise',
+        caption: 'Proverbs 3:5-6',
+        reference: 'Proverbs 3:5-6',
+      });
+
+      expect(videoRes.outcome).toBe('shared');
+      expect(videoRes.audioSharedInline).toBe(true);
+      expect(videoRes.copiedText).toBe(true);
+      expect(shareMock).toHaveBeenCalledTimes(1);
+      const videoArg = shareMock.mock.calls[0]?.[0] as {
+        files?: File[];
+        text?: string;
+        title?: string;
+      };
+      expect(videoArg.files).toHaveLength(1);
+      expect(videoArg.files?.[0]?.type).toBe('video/mp4');
+      expect(videoArg.text).toBeUndefined();
+      expect(videoArg.title).toBeUndefined();
+
+      shareMock.mockClear();
+
+      // Without videoBlob, should share ONLY image/png and download wav separately
+      const imageFallbackRes = await shareVerseCard({
         pngBlob,
         filename: 'verse.png',
         audioBlob,
@@ -309,21 +368,18 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
         caption: 'Proverbs 3:5-6',
         reference: 'Proverbs 3:5-6',
       });
-
-      expect(bundleRes.outcome).toBe('shared');
-      expect(bundleRes.audioSharedInline).toBe(true);
-      expect(bundleRes.copiedText).toBe(true);
-      expect(shareMock).toHaveBeenCalledTimes(1);
-      const bundleArg = shareMock.mock.calls[0]?.[0] as {
+      expect(imageFallbackRes.outcome).toBe('shared');
+      expect(imageFallbackRes.audioSharedInline).toBe(false);
+      expect(linkClick).toHaveBeenCalledTimes(1);
+      const imageArg = shareMock.mock.calls[0]?.[0] as {
         files?: File[];
         text?: string;
         title?: string;
       };
-      expect(bundleArg.files).toHaveLength(2);
-      expect(bundleArg.files?.[0]?.type).toBe('image/png');
-      expect(bundleArg.files?.[1]?.type).toBe('audio/wav');
-      expect(bundleArg.text).toBeUndefined();
-      expect(bundleArg.title).toBeUndefined();
+      expect(imageArg.files).toHaveLength(1);
+      expect(imageArg.files?.[0]?.type).toBe('image/png');
+      expect(imageArg.text).toBeUndefined();
+      expect(imageArg.title).toBeUndefined();
 
       shareMock.mockClear();
 
@@ -345,6 +401,8 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
       expect(audioArg.text).toBeUndefined();
       expect(audioArg.title).toBeUndefined();
     } finally {
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
       vi.unstubAllGlobals();
     }
   });
