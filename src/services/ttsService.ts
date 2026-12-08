@@ -319,6 +319,64 @@ export function getAvailableVoicesForLang(
   return filterNaturalVoicesForLang(window.speechSynthesis.getVoices(), lang);
 }
 
+const SPEECH_REF_WORDS: Record<
+  'en' | 'pt' | 'es',
+  { chapter: string; verse: string; verses: string; to: string }
+> = {
+  en: { chapter: 'chapter', verse: 'verse', verses: 'verses', to: 'to' },
+  pt: {
+    chapter: 'capítulo',
+    verse: 'versículo',
+    verses: 'versículos',
+    to: 'a',
+  },
+  es: {
+    chapter: 'capítulo',
+    verse: 'versículo',
+    verses: 'versículos',
+    to: 'a',
+  },
+};
+
+/**
+ * Expands scripture references such as "Proverbs 3:5-6" or "John 3:16" into
+ * natural spoken chapter/verse phrasing in English, Portuguese, and Spanish.
+ */
+export function formatBibleReferencesForSpeech(
+  text: string,
+  lang: BibleLang | string,
+): string {
+  if (!text) return text;
+  const words = SPEECH_REF_WORDS[getLangPrefix(lang)];
+  return text.replace(
+    /([\p{L}]\.?)\s+(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?=$|[^\d:])/gu,
+    (
+      _match,
+      prefix: string,
+      chapter: string,
+      startVerse: string,
+      endVerse?: string,
+    ) => {
+      if (endVerse && endVerse !== startVerse) {
+        return `${prefix} ${words.chapter} ${chapter} ${words.verses} ${startVerse} ${words.to} ${endVerse}`;
+      }
+      return `${prefix} ${words.chapter} ${chapter} ${words.verse} ${startVerse}`;
+    },
+  );
+}
+
+export function buildSpokenNarrationText(
+  reference: string,
+  verseText: string,
+  lang: BibleLang | string,
+): string {
+  const ref = reference.trim();
+  const verse = verseText.trim();
+  const spokenRef = ref ? formatBibleReferencesForSpeech(ref, lang) : '';
+  if (spokenRef && verse) return `${spokenRef}. ${verse}`;
+  return spokenRef || verse;
+}
+
 const SACRED_PROPER_UPPER = new Set([
   'SENHOR',
   'DEUS',
@@ -395,7 +453,9 @@ export function speakNarration(params: {
     window.speechSynthesis.cancel();
   }
 
-  const spokenText = normalizeTextForSpeech(params.text);
+  const spokenText = normalizeTextForSpeech(
+    formatBibleReferencesForSpeech(params.text, params.lang),
+  );
   const utterance = new SpeechSynthesisUtterance(spokenText);
   utterance.rate = Math.max(0.6, Math.min(1.6, params.rate));
 

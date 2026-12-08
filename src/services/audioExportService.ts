@@ -1,6 +1,10 @@
 import type { VoiceId } from '@diffusionstudio/vits-web';
 import type { BibleLang } from '../types/verse';
-import { normalizeTextForSpeech, type VoiceGenderPref } from './ttsService';
+import {
+  formatBibleReferencesForSpeech,
+  normalizeTextForSpeech,
+  type VoiceGenderPref,
+} from './ttsService';
 
 export function getNeuralVoiceId(
   lang: BibleLang,
@@ -44,7 +48,9 @@ export async function synthesizeShareableAudio(params: {
 }): Promise<SynthesizedAudioResult> {
   const tts = await import('@diffusionstudio/vits-web');
   const voiceId = getNeuralVoiceId(params.lang, params.gender);
-  const spokenText = normalizeTextForSpeech(params.text).trim();
+  const spokenText = normalizeTextForSpeech(
+    formatBibleReferencesForSpeech(params.text, params.lang),
+  ).trim();
 
   const stored = await tts.stored();
   if (!stored.includes(voiceId)) {

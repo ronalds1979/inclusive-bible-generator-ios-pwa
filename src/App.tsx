@@ -44,7 +44,10 @@ import {
   triggerBlobDownload,
   triggerPngDownload,
 } from './services/shareService';
-import type { VoiceGenderPref } from './services/ttsService';
+import {
+  buildSpokenNarrationText,
+  type VoiceGenderPref,
+} from './services/ttsService';
 import {
   DEFAULT_STYLE_OPTIONS,
   PRESET_COLORS,
@@ -625,7 +628,7 @@ export default function App() {
       // so the final navigator.share() runs directly on a fresh user tap without async expiry.
       try {
         const audioRes = await synthesizeShareableAudio({
-          text: `${reference.trim()}. ${verseText.trim()}`,
+          text: buildSpokenNarrationText(reference, verseText, bibleLang),
           lang: bibleLang,
           gender: voiceGender,
           filenameBase: reference || 'verse',

@@ -29,6 +29,8 @@ import { highlightKey, setRangeHighlight } from '../highlightStore';
 import { injectPngDescription } from '../pngMetadata';
 import { composeShareText } from '../shareService';
 import {
+  buildSpokenNarrationText,
+  formatBibleReferencesForSpeech,
   inferVoiceGender,
   normalizeTextForSpeech,
   selectBestVoice,
@@ -192,6 +194,54 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     const esNorm = normalizeTextForSpeech(esCaps);
     expect(esNorm).toBe('Jehová es mi pastor; nada me faltará.');
     expect(esNorm.length).toBe(esCaps.length);
+  });
+
+  it('expands scripture chapter:verse references cleanly across EN, PT, and ES speech', () => {
+    expect(formatBibleReferencesForSpeech('Proverbs 3:5-6', 'en')).toBe(
+      'Proverbs chapter 3 verses 5 to 6',
+    );
+    expect(formatBibleReferencesForSpeech('John 3:16', 'en')).toBe(
+      'John chapter 3 verse 16',
+    );
+    expect(formatBibleReferencesForSpeech('1 Corinthians 13:4–7', 'en')).toBe(
+      '1 Corinthians chapter 13 verses 4 to 7',
+    );
+    expect(formatBibleReferencesForSpeech('John 3:16-16', 'en')).toBe(
+      'John chapter 3 verse 16',
+    );
+
+    expect(formatBibleReferencesForSpeech('Provérbios 3:5-6', 'pt')).toBe(
+      'Provérbios capítulo 3 versículos 5 a 6',
+    );
+    expect(formatBibleReferencesForSpeech('João 3:16', 'pt')).toBe(
+      'João capítulo 3 versículo 16',
+    );
+
+    expect(formatBibleReferencesForSpeech('Proverbios 3:5-6', 'es')).toBe(
+      'Proverbios capítulo 3 versículos 5 a 6',
+    );
+    expect(formatBibleReferencesForSpeech('Juan 3:16', 'es')).toBe(
+      'Juan capítulo 3 versículo 16',
+    );
+
+    // Idempotent when already expanded and handles ALL-CAPS normalization
+    const expanded = formatBibleReferencesForSpeech('Proverbs 3:5-6', 'en');
+    expect(formatBibleReferencesForSpeech(expanded, 'en')).toBe(expanded);
+    expect(
+      normalizeTextForSpeech(
+        formatBibleReferencesForSpeech('PROVERBS 3:5-6', 'en'),
+      ),
+    ).toBe('Proverbs chapter 3 verses 5 to 6');
+
+    expect(
+      buildSpokenNarrationText(
+        'Proverbs 3:5-6',
+        'Trust in the Lord with all your heart.',
+        'en',
+      ),
+    ).toBe(
+      'Proverbs chapter 3 verses 5 to 6. Trust in the Lord with all your heart.',
+    );
   });
 
   it('maps neural shareable TTS voice IDs across PT, EN, and ES', () => {

@@ -17,6 +17,7 @@ import {
 } from '../../services/audioExportService';
 import { t } from '../../services/i18n';
 import {
+  buildSpokenNarrationText,
   getAvailableVoicesForLang,
   inferVoiceGender,
   isSpeechSupported,
@@ -121,7 +122,7 @@ export function AudioTextTab({
 
   const hasVerse = Boolean(verseText.trim() && reference.trim());
   const transcriptText = hasVerse
-    ? `${reference.trim()}. ${verseText.trim()}`
+    ? buildSpokenNarrationText(reference, verseText, bibleLang)
     : '';
   const speechSupported = isSpeechSupported();
 
