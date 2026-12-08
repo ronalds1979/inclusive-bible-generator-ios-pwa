@@ -248,7 +248,7 @@ export async function renderVerseCardToCanvas(
 
   const desiredVerseLogicalPx = config.fontSize * 0.66;
   let versePx = desiredVerseLogicalPx * scale;
-  const minVersePx = Math.max(10 * scale, versePx * 0.42);
+  const minVersePx = Math.max(7 * scale, versePx * 0.42);
 
   let wrappedVerse: string[] = [];
   let refPx = Math.max(8 * scale, versePx * 0.52);

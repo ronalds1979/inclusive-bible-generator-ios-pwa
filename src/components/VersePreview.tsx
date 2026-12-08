@@ -107,9 +107,9 @@ export function VersePreview({
   return (
     <section
       aria-label={t(uiLang, 'preview_card_title')}
-      className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm sm:p-4"
+      className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 shadow-sm sm:p-3"
     >
-      <div className="mb-2.5 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
           {t(uiLang, 'preview_card_title')} ({config.aspectRatio})
         </span>
@@ -160,7 +160,7 @@ export function VersePreview({
               style={{
                 aspectRatio: `${ratioSpec.exportWidth} / ${ratioSpec.exportHeight}`,
               }}
-              className="relative max-h-[360px] w-auto max-w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl border border-[var(--border-subtle)] shadow-md active:cursor-grabbing lg:max-h-[440px]"
+              className="relative max-h-[250px] w-auto max-w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl border border-[var(--border-subtle)] shadow-md active:cursor-grabbing lg:max-h-[310px]"
             >
               <canvas
                 ref={canvasRef}
@@ -172,7 +172,7 @@ export function VersePreview({
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusToneClass}`}
             >

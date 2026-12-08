@@ -318,7 +318,7 @@ export function StyleTab({
             </div>
             <input
               type="range"
-              min={22}
+              min={14}
               max={64}
               step={2}
               value={fontSize}
