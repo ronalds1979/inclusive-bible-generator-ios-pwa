@@ -21,6 +21,7 @@ import {
   suggestSafestTextColor,
   worstCaseCvdContrast,
 } from '../contrast';
+import { getNeuralVoiceId } from '../audioExportService';
 import { injectPngDescription } from '../pngMetadata';
 import { composeShareText } from '../shareService';
 import {
@@ -172,5 +173,14 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     const esNorm = normalizeTextForSpeech(esCaps);
     expect(esNorm).toBe('Jehová es mi pastor; nada me faltará.');
     expect(esNorm.length).toBe(esCaps.length);
+  });
+
+  it('maps neural shareable TTS voice IDs across PT, EN, and ES', () => {
+    expect(getNeuralVoiceId('en', 'female')).toBe('en_US-hfc_female-medium');
+    expect(getNeuralVoiceId('en', 'male')).toBe('en_US-hfc_male-medium');
+    expect(getNeuralVoiceId('es', 'female')).toBe('es_ES-mls_9972-low');
+    expect(getNeuralVoiceId('es', 'male')).toBe('es_ES-davefx-medium');
+    expect(getNeuralVoiceId('pt', 'male')).toBe('pt_BR-faber-medium');
+    expect(getNeuralVoiceId('pt', 'female')).toBe('pt_BR-edresson-low');
   });
 });

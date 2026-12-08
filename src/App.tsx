@@ -1,12 +1,15 @@
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Share2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
-import { BibleReaderModal } from './components/BibleReaderModal';
+import { BibleView } from './components/BibleView';
 import { BottomNav } from './components/BottomNav';
 import { InstallBanner } from './components/InstallBanner';
 import { VersePreview } from './components/VersePreview';
 import { VisionSimulatorModal } from './components/VisionSimulatorModal';
-import { AudioTextTab } from './components/tabs/AudioTextTab';
+import {
+  AudioTextTab,
+  type GeneratedMediaBundle,
+} from './components/tabs/AudioTextTab';
 import { BackgroundTab } from './components/tabs/BackgroundTab';
 import { StyleTab } from './components/tabs/StyleTab';
 import { VerseTab } from './components/tabs/VerseTab';
@@ -15,6 +18,7 @@ import {
   lookupBackgroundDescription,
 } from './data/backgroundDescriptions';
 import { getBookNameByNumber } from './data/books';
+import { synthesizeShareableAudio } from './services/audioExportService';
 import {
   BUILTIN_VERSIONS,
   getPassage,
@@ -33,10 +37,14 @@ import {
 import { generateTexts, t } from './services/i18n';
 import { getCachedChapterCount } from './services/offlineCache';
 import {
+  composeShareText,
   copyTextToClipboard,
+  shareAudioOnly,
   shareVerseCard,
+  triggerBlobDownload,
   triggerPngDownload,
 } from './services/shareService';
+import type { VoiceGenderPref } from './services/ttsService';
 import {
   DEFAULT_STYLE_OPTIONS,
   PRESET_COLORS,
@@ -129,6 +137,7 @@ export default function App() {
     initial.isColorBlindUi,
   );
 
+  const [mainTab, setMainTab] = useState<'bible' | 'share'>('bible');
   const [activeTab, setActiveTab] = useState(0);
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -171,10 +180,15 @@ export default function App() {
     null,
   );
   const [isExporting, setIsExporting] = useState(false);
+  const [includeAudio, setIncludeAudio] = useState(false);
+  const [voiceGender, setVoiceGender] = useState<VoiceGenderPref>('female');
+  const [audioDownloadPct, setAudioDownloadPct] = useState<number | null>(null);
+  const [generatedMedia, setGeneratedMedia] =
+    useState<GeneratedMediaBundle | null>(null);
+  const generatedAudioUrlRef = useRef<string | null>(null);
 
   // Modals & toast
   const [visionModalOpen, setVisionModalOpen] = useState(false);
-  const [readerOpen, setReaderOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -565,41 +579,157 @@ export default function App() {
     return `inclusive-bible-${safeRef || 'card'}.png`;
   };
 
-  const handleShareCard = async () => {
+  const handleGenerateAndShare = async () => {
     if (!verseText.trim() || !reference.trim()) return;
     setIsExporting(true);
+    setAudioDownloadPct(null);
+    if (generatedAudioUrlRef.current) {
+      URL.revokeObjectURL(generatedAudioUrlRef.current);
+      generatedAudioUrlRef.current = null;
+    }
+    setGeneratedMedia(null);
+
     try {
       const pngBlob = await exportVerseCardPngBlob(renderConfig, altText);
-      const res = await shareVerseCard({
-        pngBlob,
-        filename: buildFilename(),
-        altText,
-        caption,
-        reference,
-      });
-      if (res.outcome === 'shared') {
-        showToast(t(uiLang, 'share_copied_notice'));
-      } else if (res.outcome === 'downloaded') {
-        showToast(t(uiLang, 'share_fallback_downloaded'));
-      } else {
-        showToast(t(uiLang, 'share_cancelled_notice'));
+      const pngFilename = buildFilename();
+
+      if (!includeAudio) {
+        const res = await shareVerseCard({
+          pngBlob,
+          filename: pngFilename,
+          altText,
+          caption,
+          reference,
+        });
+        if (res.outcome === 'shared') {
+          showToast(t(uiLang, 'share_copied_notice'));
+        } else if (res.outcome === 'downloaded') {
+          showToast(t(uiLang, 'share_fallback_downloaded'));
+        } else {
+          showToast(t(uiLang, 'share_cancelled_notice'));
+        }
+        return;
+      }
+
+      // When audio is included, synthesize .wav first and present a ready-to-share bundle
+      // so the final navigator.share() runs directly on a fresh user tap without async expiry.
+      try {
+        const audioRes = await synthesizeShareableAudio({
+          text: `${reference.trim()}. ${verseText.trim()}`,
+          lang: bibleLang,
+          gender: voiceGender,
+          filenameBase: reference || 'verse',
+          onDownloadProgress: (pct) => setAudioDownloadPct(pct),
+        });
+        const audioUrl = URL.createObjectURL(audioRes.blob);
+        generatedAudioUrlRef.current = audioUrl;
+        setGeneratedMedia({
+          pngBlob,
+          pngFilename,
+          audioBlob: audioRes.blob,
+          audioFilename: audioRes.filename,
+          audioUrl,
+        });
+        showToast(t(uiLang, 'ready_to_share_title'));
+      } catch {
+        setGeneratedMedia({ pngBlob, pngFilename });
+        showToast(t(uiLang, 'audio_generation_error'));
       }
     } finally {
+      setAudioDownloadPct(null);
       setIsExporting(false);
     }
+  };
+
+  const handleShareReadyBundle = async () => {
+    if (!generatedMedia) return;
+    const res = await shareVerseCard({
+      pngBlob: generatedMedia.pngBlob,
+      filename: generatedMedia.pngFilename,
+      audioBlob: generatedMedia.audioBlob,
+      audioFilename: generatedMedia.audioFilename,
+      altText,
+      caption,
+      reference,
+    });
+    if (res.outcome === 'shared') {
+      showToast(
+        generatedMedia.audioBlob && !res.audioSharedInline
+          ? t(uiLang, 'audio_shared_fallback_msg')
+          : t(uiLang, 'share_copied_notice'),
+      );
+    } else if (res.outcome === 'downloaded') {
+      showToast(t(uiLang, 'share_fallback_downloaded'));
+    } else {
+      showToast(t(uiLang, 'share_cancelled_notice'));
+    }
+  };
+
+  const handleShareAudioOnly = async () => {
+    if (!generatedMedia?.audioBlob || !generatedMedia.audioFilename) return;
+    const shareText = composeShareText({ altText, caption });
+    const outcome = await shareAudioOnly({
+      audioBlob: generatedMedia.audioBlob,
+      audioFilename: generatedMedia.audioFilename,
+      reference,
+      shareText,
+    });
+    if (outcome === 'shared') {
+      showToast(t(uiLang, 'success_msg'));
+    } else if (outcome === 'downloaded') {
+      showToast(t(uiLang, 'download_audio_btn'));
+    }
+  };
+
+  const handleDownloadAudio = () => {
+    if (!generatedMedia?.audioBlob || !generatedMedia.audioFilename) return;
+    triggerBlobDownload(generatedMedia.audioBlob, generatedMedia.audioFilename);
+    showToast(t(uiLang, 'success_msg'));
   };
 
   const handleDownloadPng = async () => {
     if (!verseText.trim() || !reference.trim()) return;
     setIsExporting(true);
     try {
-      const pngBlob = await exportVerseCardPngBlob(renderConfig, altText);
+      const pngBlob =
+        generatedMedia?.pngBlob ??
+        (await exportVerseCardPngBlob(renderConfig, altText));
       triggerPngDownload(pngBlob, buildFilename());
       showToast(t(uiLang, 'success_msg'));
     } finally {
       setIsExporting(false);
     }
   };
+
+  // Clear previously generated media bundle whenever inputs/style change
+  useEffect(() => {
+    if (generatedAudioUrlRef.current) {
+      URL.revokeObjectURL(generatedAudioUrlRef.current);
+      generatedAudioUrlRef.current = null;
+    }
+    setGeneratedMedia(null);
+  }, [
+    verseText,
+    reference,
+    activeBgSrc,
+    aspectRatio,
+    dimOpacity,
+    fontSize,
+    fontColor,
+    yOffset,
+    style,
+    includeAudio,
+    voiceGender,
+    bibleLang,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (generatedAudioUrlRef.current) {
+        URL.revokeObjectURL(generatedAudioUrlRef.current);
+      }
+    };
+  }, []);
 
   const stepKeys = ['tab_verse', 'tab_background', 'tab_style', 'tab_audio'];
   const nextStepTitle =
@@ -622,6 +752,45 @@ export default function App() {
 
       <InstallBanner uiLang={uiLang} />
 
+      {/* Top-level Main Navigation: Bible | Share */}
+      <div className="mx-auto mt-3 max-w-6xl px-3 sm:px-5">
+        <div
+          role="tablist"
+          aria-label={t(uiLang, 'app_title')}
+          className="mx-auto grid max-w-md grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-xs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'bible'}
+            onClick={() => setMainTab('bible')}
+            className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition ${
+              mainTab === 'bible'
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            <span>{t(uiLang, 'main_tab_bible')}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'share'}
+            onClick={() => setMainTab('share')}
+            className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition ${
+              mainTab === 'share'
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Share2 className="h-4 w-4" />
+            <span>{t(uiLang, 'main_tab_share')}</span>
+          </button>
+        </div>
+      </div>
+
       {statusMessage && (
         <div
           role="status"
@@ -640,184 +809,203 @@ export default function App() {
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl px-3 pt-3 sm:px-5 sm:pt-5">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
-          {/* Left column: Sticky Live Preview */}
-          <div className="lg:sticky lg:top-20 lg:col-span-5">
-            <VersePreview
-              uiLang={uiLang}
-              config={renderConfig}
-              contrastReport={contrastReport}
-              yOffset={yOffset}
-              onChangeYOffset={setYOffset}
-              onOpenVisionSimulator={() => setVisionModalOpen(true)}
-            />
-          </div>
-
-          {/* Right column: 4-Step Guided Studio */}
-          <div className="space-y-4 lg:col-span-7">
-            <div className="flex items-center justify-between px-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
-                {t(uiLang, 'step_progress_label', {
-                  current: activeTab + 1,
-                  total: 4,
-                  step: t(uiLang, stepKeys[activeTab]),
-                })}
-              </p>
-            </div>
-
-            {activeTab === 0 && (
-              <VerseTab
+      <main className="mx-auto max-w-6xl px-3 pt-3 sm:px-5 sm:pt-4">
+        {mainTab === 'bible' ? (
+          <BibleView
+            uiLang={uiLang}
+            bibleLang={bibleLang}
+            onChangeBibleLang={handleChangeBibleLang}
+            versionId={versionId}
+            onChangeVersion={handleChangeVersion}
+            bookNr={bookNr}
+            chapter={chapter}
+            onChangeBookChapter={(nextBook, nextCh) => {
+              setBookNr(nextBook);
+              setChapter(nextCh);
+            }}
+            onShareSelection={(sel) => {
+              setBookNr(sel.bookNr);
+              setChapter(sel.chapter);
+              setStartVerse(sel.startVerse);
+              setEndVerse(sel.endVerse > sel.startVerse ? sel.endVerse : null);
+              setVerseText(sel.text);
+              setReference(sel.reference);
+              setActiveTab(0);
+              setMainTab('share');
+            }}
+            onCacheUpdated={refreshCachedCount}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+            {/* Left column: Sticky Live Preview */}
+            <div className="lg:sticky lg:top-20 lg:col-span-5">
+              <VersePreview
                 uiLang={uiLang}
-                bibleLang={bibleLang}
-                onChangeBibleLang={handleChangeBibleLang}
-                versionId={versionId}
-                onChangeVersion={handleChangeVersion}
-                bookNr={bookNr}
-                chapter={chapter}
-                startVerse={startVerse}
-                endVerse={endVerse}
-                onSelectPicker={handleSelectPicker}
-                verseText={verseText}
-                onChangeVerseText={setVerseText}
-                reference={reference}
-                onChangeReference={setReference}
-                isFetching={isFetchingVerse}
-                onFetchVerse={handleFetchVerse}
-                onFetchVotd={() => void handleFetchVotd()}
-                onOpenReader={() => setReaderOpen(true)}
-                onSelectSearchResult={handleSelectSearchResult}
-              />
-            )}
-
-            {activeTab === 1 && (
-              <BackgroundTab
-                uiLang={uiLang}
-                selectedBgFile={selectedBgFile}
-                customBgUrl={customBgUrl}
-                onSelectBuiltInBg={handleSelectBuiltInBg}
-                onSelectCustomBg={handleSelectCustomBg}
-                onClearCustomBg={handleClearCustomBg}
-                dimOpacity={dimOpacity}
-                onChangeDimOpacity={setDimOpacity}
-                onAutoDim={handleAutoDim}
-                bgProfile={bgProfile}
-              />
-            )}
-
-            {activeTab === 2 && (
-              <StyleTab
-                uiLang={uiLang}
-                aspectRatio={aspectRatio}
-                onChangeAspectRatio={setAspectRatio}
-                style={style}
-                onChangeStyle={setStyle}
-                fontSize={fontSize}
-                onChangeFontSize={setFontSize}
-                fontColor={fontColor}
-                onChangeFontColor={setFontColor}
+                config={renderConfig}
+                contrastReport={contrastReport}
                 yOffset={yOffset}
                 onChangeYOffset={setYOffset}
-                contrastReport={contrastReport}
-                onSuggestSafeColor={handleSuggestSafeColor}
-                onSmartPosition={handleSmartPosition}
-                onResetStyle={handleResetStyle}
+                onOpenVisionSimulator={() => setVisionModalOpen(true)}
               />
-            )}
+            </div>
 
-            {activeTab === 3 && (
-              <AudioTextTab
-                uiLang={uiLang}
-                bibleLang={bibleLang}
-                verseText={verseText}
-                reference={reference}
-                customImageDesc={customImageDesc}
-                onChangeCustomImageDesc={(val) => {
-                  setDescEditedManually(true);
-                  setCustomImageDesc(val);
-                }}
-                onResetImageDesc={() => {
-                  setDescEditedManually(false);
-                  const fallbackDesc =
-                    !customBgUrl
-                      ? lookupBackgroundDescription(uiLang, selectedBgFile) ?? ''
-                      : '';
-                  setCustomImageDesc(fallbackDesc);
-                }}
-                altText={altText}
-                caption={caption}
-                contrastReport={contrastReport}
-                style={style}
-                isExporting={isExporting}
-                onCopyField={(f, v) => void handleCopyField(f, v)}
-                copiedField={copiedField}
-                onShareCard={() => void handleShareCard()}
-                onDownloadPng={() => void handleDownloadPng()}
-              />
-            )}
+            {/* Right column: 4-Step Guided Studio */}
+            <div className="space-y-4 lg:col-span-7">
+              <div className="flex items-center justify-between px-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)]">
+                  {t(uiLang, 'step_progress_label', {
+                    current: activeTab + 1,
+                    total: 4,
+                    step: t(uiLang, stepKeys[activeTab]),
+                  })}
+                </p>
+              </div>
 
-            {/* Step Back / Next Row */}
-            <div className="flex items-center justify-between gap-3 pt-1">
-              {activeTab > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab((i) => Math.max(0, i - 1))}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-bold text-[var(--text-primary)]"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span>{t(uiLang, 'step_back_btn')}</span>
-                </button>
-              ) : (
-                <span />
+              {activeTab === 0 && (
+                <VerseTab
+                  uiLang={uiLang}
+                  bibleLang={bibleLang}
+                  onChangeBibleLang={handleChangeBibleLang}
+                  versionId={versionId}
+                  onChangeVersion={handleChangeVersion}
+                  bookNr={bookNr}
+                  chapter={chapter}
+                  startVerse={startVerse}
+                  endVerse={endVerse}
+                  onSelectPicker={handleSelectPicker}
+                  verseText={verseText}
+                  onChangeVerseText={setVerseText}
+                  reference={reference}
+                  onChangeReference={setReference}
+                  isFetching={isFetchingVerse}
+                  onFetchVerse={handleFetchVerse}
+                  onFetchVotd={() => void handleFetchVotd()}
+                  onOpenReader={() => setMainTab('bible')}
+                  onSelectSearchResult={handleSelectSearchResult}
+                />
               )}
 
-              {nextStepTitle && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab((i) => Math.min(3, i + 1))}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-bold text-[var(--accent-text)]"
-                >
-                  <span>
-                    {t(uiLang, 'step_next_label', { step: nextStepTitle })}
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+              {activeTab === 1 && (
+                <BackgroundTab
+                  uiLang={uiLang}
+                  selectedBgFile={selectedBgFile}
+                  customBgUrl={customBgUrl}
+                  onSelectBuiltInBg={handleSelectBuiltInBg}
+                  onSelectCustomBg={handleSelectCustomBg}
+                  onClearCustomBg={handleClearCustomBg}
+                  dimOpacity={dimOpacity}
+                  onChangeDimOpacity={setDimOpacity}
+                  onAutoDim={handleAutoDim}
+                  bgProfile={bgProfile}
+                />
               )}
+
+              {activeTab === 2 && (
+                <StyleTab
+                  uiLang={uiLang}
+                  aspectRatio={aspectRatio}
+                  onChangeAspectRatio={setAspectRatio}
+                  style={style}
+                  onChangeStyle={setStyle}
+                  fontSize={fontSize}
+                  onChangeFontSize={setFontSize}
+                  fontColor={fontColor}
+                  onChangeFontColor={setFontColor}
+                  yOffset={yOffset}
+                  onChangeYOffset={setYOffset}
+                  contrastReport={contrastReport}
+                  onSuggestSafeColor={handleSuggestSafeColor}
+                  onSmartPosition={handleSmartPosition}
+                  onResetStyle={handleResetStyle}
+                />
+              )}
+
+              {activeTab === 3 && (
+                <AudioTextTab
+                  uiLang={uiLang}
+                  bibleLang={bibleLang}
+                  verseText={verseText}
+                  reference={reference}
+                  customImageDesc={customImageDesc}
+                  onChangeCustomImageDesc={(val) => {
+                    setDescEditedManually(true);
+                    setCustomImageDesc(val);
+                  }}
+                  onResetImageDesc={() => {
+                    setDescEditedManually(false);
+                    const fallbackDesc =
+                      !customBgUrl
+                        ? lookupBackgroundDescription(uiLang, selectedBgFile) ?? ''
+                        : '';
+                    setCustomImageDesc(fallbackDesc);
+                  }}
+                  altText={altText}
+                  caption={caption}
+                  contrastReport={contrastReport}
+                  style={style}
+                  includeAudio={includeAudio}
+                  onToggleIncludeAudio={() => setIncludeAudio((a) => !a)}
+                  voiceGender={voiceGender}
+                  onChangeVoiceGender={setVoiceGender}
+                  isExporting={isExporting}
+                  audioDownloadPct={audioDownloadPct}
+                  generatedMedia={generatedMedia}
+                  onGenerateAndShare={() => void handleGenerateAndShare()}
+                  onShareReadyBundle={() => void handleShareReadyBundle()}
+                  onShareAudioOnly={() => void handleShareAudioOnly()}
+                  onDownloadPng={() => void handleDownloadPng()}
+                  onDownloadAudio={handleDownloadAudio}
+                  onCopyField={(f, v) => void handleCopyField(f, v)}
+                  copiedField={copiedField}
+                />
+              )}
+
+              {/* Step Back / Next Row */}
+              <div className="flex items-center justify-between gap-3 pt-1">
+                {activeTab > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab((i) => Math.max(0, i - 1))}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-bold text-[var(--text-primary)]"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>{t(uiLang, 'step_back_btn')}</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                {nextStepTitle && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab((i) => Math.min(3, i + 1))}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-bold text-[var(--accent-text)]"
+                  >
+                    <span>
+                      {t(uiLang, 'step_next_label', { step: nextStepTitle })}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </main>
 
-      <BottomNav
-        uiLang={uiLang}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-      />
+      {mainTab === 'share' && (
+        <BottomNav
+          uiLang={uiLang}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+        />
+      )}
 
       <VisionSimulatorModal
         open={visionModalOpen}
         onClose={() => setVisionModalOpen(false)}
         uiLang={uiLang}
         config={renderConfig}
-      />
-
-      <BibleReaderModal
-        open={readerOpen}
-        onClose={() => setReaderOpen(false)}
-        uiLang={uiLang}
-        bibleLang={bibleLang}
-        versionId={versionId}
-        bookNr={bookNr}
-        initialChapter={chapter}
-        onSelectPassage={(sel) => {
-          setBookNr(sel.bookNr);
-          setChapter(sel.chapter);
-          setStartVerse(sel.startVerse);
-          setEndVerse(sel.endVerse > sel.startVerse ? sel.endVerse : null);
-          setVerseText(sel.text);
-          setReference(sel.reference);
-        }}
-        onCacheUpdated={refreshCachedCount}
       />
     </div>
   );

@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Loader2,
+  Music,
   Share,
   Square,
   Volume2,
@@ -27,6 +28,14 @@ import type {
   VerseTextStyleOptions,
 } from '../../types/verse';
 
+export interface GeneratedMediaBundle {
+  pngBlob: Blob;
+  pngFilename: string;
+  audioBlob?: Blob;
+  audioFilename?: string;
+  audioUrl?: string;
+}
+
 interface AudioTextTabProps {
   uiLang: UiLang;
   bibleLang: BibleLang;
@@ -39,11 +48,20 @@ interface AudioTextTabProps {
   caption: string;
   contrastReport: ContrastReport;
   style: VerseTextStyleOptions;
+  includeAudio: boolean;
+  onToggleIncludeAudio: () => void;
+  voiceGender: VoiceGenderPref;
+  onChangeVoiceGender: (gender: VoiceGenderPref) => void;
   isExporting: boolean;
+  audioDownloadPct: number | null;
+  generatedMedia: GeneratedMediaBundle | null;
+  onGenerateAndShare: () => void;
+  onShareReadyBundle: () => void;
+  onShareAudioOnly: () => void;
+  onDownloadPng: () => void;
+  onDownloadAudio: () => void;
   onCopyField: (field: 'altText' | 'caption', value: string) => void;
   copiedField: 'altText' | 'caption' | null;
-  onShareCard: () => void;
-  onDownloadPng: () => void;
 }
 
 export function AudioTextTab({
@@ -58,13 +76,21 @@ export function AudioTextTab({
   caption,
   contrastReport,
   style,
+  includeAudio,
+  onToggleIncludeAudio,
+  voiceGender,
+  onChangeVoiceGender,
   isExporting,
+  audioDownloadPct,
+  generatedMedia,
+  onGenerateAndShare,
+  onShareReadyBundle,
+  onShareAudioOnly,
+  onDownloadPng,
+  onDownloadAudio,
   onCopyField,
   copiedField,
-  onShareCard,
-  onDownloadPng,
 }: AudioTextTabProps) {
-  const [voiceGender, setVoiceGender] = useState<VoiceGenderPref>('female');
   const [preferredVoiceURI, setPreferredVoiceURI] = useState<string>('');
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>(
     () => getAvailableVoicesForLang(bibleLang),
@@ -143,7 +169,7 @@ export function AudioTextTab({
   };
 
   const handleSelectGender = (nextGender: VoiceGenderPref) => {
-    setVoiceGender(nextGender);
+    onChangeVoiceGender(nextGender);
     setPreferredVoiceURI('');
     if (isSpeaking) {
       startNarration(nextGender, speechRate, '');
@@ -164,7 +190,6 @@ export function AudioTextTab({
     }
   };
 
-  // Inclusivity Readiness Scorecard (4 checks)
   const checks = [
     {
       key: 'contrast',
@@ -251,21 +276,80 @@ export function AudioTextTab({
         </div>
       </div>
 
-      {/* Share & Export Callout */}
-      <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm">
+      {/* Include Audio Toggle + Generate & Share Controls */}
+      <div className="space-y-3 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={includeAudio}
+          onClick={onToggleIncludeAudio}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-left transition hover:opacity-95"
+        >
+          <div className="flex items-start gap-2.5">
+            <Music className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+            <div>
+              <p className="text-xs font-bold text-[var(--text-primary)]">
+                {t(uiLang, 'audio_label')}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
+                {t(uiLang, 'include_audio_hint')}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                includeAudio
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                  : 'bg-slate-400/25 text-[var(--text-secondary)]'
+              }`}
+            >
+              {includeAudio
+                ? t(uiLang, 'toggle_on_label')
+                : t(uiLang, 'toggle_off_label')}
+            </span>
+            <span
+              className={`h-5 w-9 rounded-full p-0.5 transition ${
+                includeAudio
+                  ? 'bg-[var(--accent-primary)]'
+                  : 'bg-slate-400/50'
+              }`}
+            >
+              <span
+                className={`block h-4 w-4 rounded-full bg-white transition-transform ${
+                  includeAudio ? 'translate-x-4' : 'translate-x-0'
+                }`}
+              />
+            </span>
+          </div>
+        </button>
+
+        {/* Generate Action Buttons */}
         <div className="flex flex-col gap-2 sm:flex-row">
           <button
             type="button"
             disabled={!hasVerse || isExporting}
-            onClick={onShareCard}
+            onClick={onGenerateAndShare}
             className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-5 text-sm font-bold text-[var(--accent-text)] shadow-sm transition hover:opacity-90 disabled:opacity-50"
           >
             {isExporting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
+            ) : includeAudio ? (
+              <Music className="h-4 w-4" />
             ) : (
               <Share className="h-4 w-4" />
             )}
-            <span>{t(uiLang, 'generate_btn')}</span>
+            <span>
+              {isExporting && audioDownloadPct !== null
+                ? t(uiLang, 'downloading_voice_model', {
+                    pct: audioDownloadPct,
+                  })
+                : isExporting && includeAudio
+                  ? t(uiLang, 'synthesizing_audio_msg')
+                  : includeAudio
+                    ? t(uiLang, 'generate_with_audio_btn')
+                    : t(uiLang, 'generate_btn')}
+            </span>
           </button>
 
           <button
@@ -278,6 +362,49 @@ export function AudioTextTab({
             <span>{t(uiLang, 'download_png_btn')}</span>
           </button>
         </div>
+
+        {/* Ready-to-share panel when Audio + Image bundle is synthesized */}
+        {generatedMedia?.audioBlob && generatedMedia.audioUrl && (
+          <div className="space-y-3 rounded-2xl border border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] p-3.5 text-[var(--status-pass-text)]">
+            <div className="flex items-center gap-2 text-xs font-bold">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{t(uiLang, 'ready_to_share_title')}</span>
+            </div>
+
+            <audio
+              controls
+              src={generatedMedia.audioUrl}
+              className="h-10 w-full"
+            />
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={onShareReadyBundle}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-bold text-[var(--accent-text)] sm:col-span-1"
+              >
+                <Share className="h-3.5 w-3.5" />
+                <span>{t(uiLang, 'share_image_and_audio_btn')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onShareAudioOnly}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
+              >
+                <Share className="h-3.5 w-3.5" />
+                <span>{t(uiLang, 'share_audio_only_btn')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onDownloadAudio}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{t(uiLang, 'download_audio_btn')}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Image Description + Live Alt-Text + Caption */}
