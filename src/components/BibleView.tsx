@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Eraser,
+  Languages,
   Loader2,
   Search,
   Share2,
@@ -319,68 +320,64 @@ export function BibleView({
     t(uiLang, 'verse_search_theme_faith'),
   ];
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-28">
-      {/* Reader Controls Card */}
-      <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm">
-        {/* Language & Controls Row */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5">
-            {(['pt', 'en', 'es'] as const).map((code) => {
-              const active = bibleLang === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => onChangeBibleLang(code)}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition ${
-                    active
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] shadow-xs'
-                      : 'text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {code === 'pt' ? 'PT-BR' : code === 'es' ? 'ES-ES' : 'EN-US'}
-                </button>
-              );
-            })}
-          </div>
+  const BIBLE_LANG_ORDER: readonly BibleLang[] = ['pt', 'en', 'es'];
+  const cycleBibleLang = () => {
+    const idx = BIBLE_LANG_ORDER.indexOf(bibleLang);
+    onChangeBibleLang(BIBLE_LANG_ORDER[(idx + 1) % BIBLE_LANG_ORDER.length]);
+  };
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setTopicModalOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-primary)]"
-            >
-              <Search className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              <span>{t(uiLang, 'verse_search_btn')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setFontSizePx((s) => Math.max(14, s - 2))}
-              aria-label={t(uiLang, 'decrease_font_size_tooltip')}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-bold"
-            >
-              A-
-            </button>
-            <button
-              type="button"
-              onClick={() => setFontSizePx((s) => Math.min(30, s + 2))}
-              aria-label={t(uiLang, 'increase_font_size_tooltip')}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-sm font-bold"
-            >
-              A+
-            </button>
-          </div>
+  return (
+    <div className="mx-auto max-w-3xl space-y-3 pb-28">
+      {/* Reader Controls Card */}
+      <div className="space-y-2 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-sm">
+        {/* Row 1: Single Language Icon + Search Topic + Font Size (A- / A+) */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={cycleBibleLang}
+            title={`${t(uiLang, 'bible_lang_label')} ${bibleLang.toUpperCase()}`}
+            aria-label={`${t(uiLang, 'bible_lang_label')} ${bibleLang.toUpperCase()}`}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-bold text-[var(--text-primary)]"
+          >
+            <Languages className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <span>{bibleLang.toUpperCase()}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTopicModalOpen(true)}
+            className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-bold text-[var(--text-primary)]"
+          >
+            <Search className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+            <span className="truncate">{t(uiLang, 'verse_search_btn')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFontSizePx((s) => Math.max(14, s - 2))}
+            aria-label={t(uiLang, 'decrease_font_size_tooltip')}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-bold"
+          >
+            A-
+          </button>
+          <button
+            type="button"
+            onClick={() => setFontSizePx((s) => Math.min(30, s + 2))}
+            aria-label={t(uiLang, 'increase_font_size_tooltip')}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-sm font-bold"
+          >
+            A+
+          </button>
         </div>
 
-        {/* Version + Book + Chapter Selectors */}
-        <div className="grid grid-cols-12 gap-2">
-          <div className="col-span-12 sm:col-span-5">
+        {/* Row 2: Version + Book + Chapter squeezed cleanly onto one row */}
+        <div className="grid grid-cols-12 gap-1.5">
+          <div className="col-span-4 min-w-0">
             <select
               value={versionId}
               onChange={(e) => onChangeVersion(e.target.value)}
               aria-label={t(uiLang, 'bible_version_label')}
-              className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)]"
+              className="min-h-[38px] w-full truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 text-xs font-semibold text-[var(--text-primary)]"
             >
               {versions.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -390,12 +387,12 @@ export function BibleView({
             </select>
           </div>
 
-          <div className="col-span-8 sm:col-span-4">
+          <div className="col-span-5 min-w-0">
             <select
               value={bookNr}
               onChange={(e) => onChangeBookChapter(Number(e.target.value), 1)}
               aria-label={t(uiLang, 'book_label')}
-              className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-sm font-bold text-[var(--text-primary)]"
+              className="min-h-[38px] w-full truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 text-xs font-bold text-[var(--text-primary)] sm:text-sm"
             >
               {books.map((b, idx) => (
                 <option key={b} value={idx + 1}>
@@ -405,26 +402,26 @@ export function BibleView({
             </select>
           </div>
 
-          <div className="col-span-4 sm:col-span-3">
+          <div className="col-span-3 min-w-0">
             <select
               value={chapter}
               onChange={(e) =>
                 onChangeBookChapter(bookNr, Number(e.target.value))
               }
               aria-label={t(uiLang, 'chapter_label')}
-              className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-sm font-bold text-[var(--text-primary)]"
+              className="min-h-[38px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 text-center text-xs font-bold text-[var(--text-primary)] sm:text-sm"
             >
               {Array.from({ length: totalChapters }, (_, i) => i + 1).map((c) => (
                 <option key={c} value={c}>
-                  {t(uiLang, 'chapter_label')} {c}
+                  {c}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Chapter Nav + Offline Book Save */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {/* Row 3: Compact Chapter Nav + Offline Book Save */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -432,9 +429,9 @@ export function BibleView({
               onClick={() =>
                 onChangeBookChapter(bookNr, Math.max(1, chapter - 1))
               }
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-semibold disabled:opacity-40"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
               <span>{t(uiLang, 'prev_chapter')}</span>
             </button>
             <button
@@ -446,10 +443,10 @@ export function BibleView({
                   Math.min(totalChapters, chapter + 1),
                 )
               }
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-semibold disabled:opacity-40"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold disabled:opacity-40"
             >
               <span>{t(uiLang, 'next_chapter')}</span>
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -457,7 +454,7 @@ export function BibleView({
             type="button"
             onClick={handleDownloadBook}
             disabled={Boolean(downloadProgress)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--accent-primary)]"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold text-[var(--accent-primary)]"
           >
             {downloadProgress ? (
               <>
