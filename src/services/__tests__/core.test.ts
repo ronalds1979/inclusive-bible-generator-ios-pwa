@@ -295,7 +295,7 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     expect(odd.height).toBeGreaterThanOrEqual(350);
   });
 
-  it('shares a single MP4 video when available and never passes heterogeneous [PNG, WAV] arrays', async () => {
+  it('shares a single MP4 video or PNG with Alt-Text + Caption text and falls back to files-only when canShare rejects text', async () => {
     const shareMock = vi.fn().mockResolvedValue(undefined);
     const canShareMock = vi.fn().mockReturnValue(true);
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
@@ -353,12 +353,14 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
       };
       expect(videoArg.files).toHaveLength(1);
       expect(videoArg.files?.[0]?.type).toBe('video/mp4');
-      expect(videoArg.text).toBeUndefined();
+      expect(videoArg.text).toContain('Alt-Text:');
+      expect(videoArg.text).toContain('Mountain sunrise');
+      expect(videoArg.text).toContain('Proverbs 3:5-6');
       expect(videoArg.title).toBeUndefined();
 
       shareMock.mockClear();
 
-      // Without videoBlob, should share ONLY image/png and download wav separately
+      // Without videoBlob, shares ONLY image/png + text and downloads wav separately
       const imageFallbackRes = await shareVerseCard({
         pngBlob,
         filename: 'verse.png',
@@ -378,7 +380,8 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
       };
       expect(imageArg.files).toHaveLength(1);
       expect(imageArg.files?.[0]?.type).toBe('image/png');
-      expect(imageArg.text).toBeUndefined();
+      expect(imageArg.text).toContain('Alt-Text:');
+      expect(imageArg.text).toContain('Mountain sunrise');
       expect(imageArg.title).toBeUndefined();
 
       shareMock.mockClear();
@@ -387,7 +390,7 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
         audioBlob,
         audioFilename: 'verse.wav',
         reference: 'Proverbs 3:5-6',
-        shareText: 'Proverbs 3:5-6',
+        shareText: 'Proverbs 3:5-6\n\nAlt-Text: Mountain sunrise',
       });
       expect(audioRes).toBe('shared');
       expect(shareMock).toHaveBeenCalledTimes(1);
@@ -398,8 +401,29 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
       };
       expect(audioArg.files).toHaveLength(1);
       expect(audioArg.files?.[0]?.type).toBe('audio/wav');
-      expect(audioArg.text).toBeUndefined();
+      expect(audioArg.text).toContain('Alt-Text: Mountain sunrise');
       expect(audioArg.title).toBeUndefined();
+
+      // Graceful fallback to { files } only when browser rejects { files, text }
+      shareMock.mockClear();
+      canShareMock.mockImplementation((data: ShareData) => !data.text);
+      const filesOnlyRes = await shareVerseCard({
+        pngBlob,
+        filename: 'verse.png',
+        videoBlob,
+        videoFilename: 'verse.mp4',
+        altText: 'Mountain sunrise',
+        caption: 'Proverbs 3:5-6',
+        reference: 'Proverbs 3:5-6',
+      });
+      expect(filesOnlyRes.outcome).toBe('shared');
+      const filesOnlyArg = shareMock.mock.calls[0]?.[0] as {
+        files?: File[];
+        text?: string;
+      };
+      expect(filesOnlyArg.files).toHaveLength(1);
+      expect(filesOnlyArg.files?.[0]?.type).toBe('video/mp4');
+      expect(filesOnlyArg.text).toBeUndefined();
     } finally {
       URL.createObjectURL = origCreateObjectURL;
       URL.revokeObjectURL = origRevokeObjectURL;

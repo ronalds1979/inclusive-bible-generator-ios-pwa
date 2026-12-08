@@ -70,21 +70,37 @@ export function triggerPngDownload(blob: Blob, filename: string): void {
 
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled';
 
-function canShareFiles(files: File[]): boolean {
+function canSharePayload(data: ShareData): boolean {
   if (
     typeof navigator === 'undefined' ||
-    typeof navigator.share !== 'function' ||
-    files.length === 0 ||
-    files.some((f) => f.size <= 0)
+    typeof navigator.share !== 'function'
   ) {
+    return false;
+  }
+  const files = data.files ?? [];
+  if (files.length === 0 || files.some((f) => f.size <= 0)) {
     return false;
   }
   if (!navigator.canShare) return true;
   try {
-    return navigator.canShare({ files });
+    return navigator.canShare(data);
   } catch {
     return false;
   }
+}
+
+function buildFileSharePayload(
+  files: File[],
+  shareText: string,
+): ShareData | null {
+  const cleanText = shareText.trim();
+  if (cleanText && canSharePayload({ files, text: cleanText })) {
+    return { files, text: cleanText };
+  }
+  if (canSharePayload({ files })) {
+    return { files };
+  }
+  return null;
 }
 
 function startClipboardCopy(text: string): Promise<boolean> {
@@ -122,10 +138,10 @@ export async function shareVerseCard(params: {
     caption: params.caption,
   });
 
-  // Omit `title` and `text` when sharing media files so iOS Safari UIActivityViewController
-  // treats the payload strictly as media attachments, and invoke navigator.share() before
-  // any await so user gesture activation never expires.
-  // Priority 1: Single MP4 video (image + audio muxed) — accepted natively by WhatsApp/Messages/Instagram.
+  // Always invoke navigator.share() synchronously before any await so user gesture
+  // activation never expires. Pass a single valid media file + text (matching native
+  // IosMediaSharer) and omit `title` to avoid duplicate headers on WhatsApp.
+  // Priority 1: Single MP4 video (image + audio muxed).
   if (
     params.videoBlob &&
     params.videoBlob.size > 1024 &&
@@ -134,9 +150,10 @@ export async function shareVerseCard(params: {
     const videoFile = new File([params.videoBlob], params.videoFilename, {
       type: params.videoBlob.type || 'video/mp4',
     });
-    if (canShareFiles([videoFile])) {
+    const payload = buildFileSharePayload([videoFile], shareText);
+    if (payload) {
       try {
-        const sharePromise = navigator.share({ files: [videoFile] });
+        const sharePromise = navigator.share(payload);
         const copyPromise = startClipboardCopy(shareText);
         await sharePromise;
         return {
@@ -167,8 +184,7 @@ export async function shareVerseCard(params: {
     };
   }
 
-  // Priority 2: Single PNG image — never pass heterogeneous [PNG, WAV] arrays to navigator.share,
-  // which causes WhatsApp on iOS to reject the attachment and error with "Can't send empty message".
+  // Priority 2: Single PNG image — never pass heterogeneous [PNG, WAV] arrays to navigator.share.
   const imageFile = new File([params.pngBlob], params.filename, {
     type: 'image/png',
   });
@@ -176,9 +192,10 @@ export async function shareVerseCard(params: {
     triggerBlobDownload(params.audioBlob, params.audioFilename);
   }
 
-  if (canShareFiles([imageFile])) {
+  const imagePayload = buildFileSharePayload([imageFile], shareText);
+  if (imagePayload) {
     try {
-      const sharePromise = navigator.share({ files: [imageFile] });
+      const sharePromise = navigator.share(imagePayload);
       const copyPromise = startClipboardCopy(shareText);
       await sharePromise;
       return {
@@ -219,9 +236,10 @@ export async function shareAudioOnly(params: {
     type: 'audio/wav',
   });
 
-  if (canShareFiles([audioFile])) {
+  const payload = buildFileSharePayload([audioFile], params.shareText);
+  if (payload) {
     try {
-      const sharePromise = navigator.share({ files: [audioFile] });
+      const sharePromise = navigator.share(payload);
       void startClipboardCopy(params.shareText);
       await sharePromise;
       return 'shared';
