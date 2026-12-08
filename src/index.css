@@ -185,3 +185,38 @@ body {
 input[type="range"] {
   accent-color: var(--accent-primary);
 }
+
+/* Persistent 4-color Bible verse highlights (Light, Dark & High-Contrast safe) */
+.verse-hl-yellow {
+  background-color: rgba(250, 204, 21, 0.24);
+  border-left: 4px solid #CA8A04;
+}
+.verse-hl-green {
+  background-color: rgba(74, 222, 128, 0.22);
+  border-left: 4px solid #16A34A;
+}
+.verse-hl-pink {
+  background-color: rgba(244, 114, 182, 0.22);
+  border-left: 4px solid #DB2777;
+}
+.verse-hl-blue {
+  background-color: rgba(96, 165, 250, 0.24);
+  border-left: 4px solid #2563EB;
+}
+
+.dark .verse-hl-yellow {
+  background-color: rgba(250, 204, 21, 0.18);
+  border-left: 4px solid #FACC15;
+}
+.dark .verse-hl-green {
+  background-color: rgba(74, 222, 128, 0.17);
+  border-left: 4px solid #4ADE80;
+}
+.dark .verse-hl-pink {
+  background-color: rgba(244, 114, 182, 0.18);
+  border-left: 4px solid #F472B6;
+}
+.dark .verse-hl-blue {
+  background-color: rgba(96, 165, 250, 0.2);
+  border-left: 4px solid #60A5FA;
+}

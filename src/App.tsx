@@ -834,6 +834,7 @@ export default function App() {
               setMainTab('share');
             }}
             onCacheUpdated={refreshCachedCount}
+            onNotify={showToast}
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">

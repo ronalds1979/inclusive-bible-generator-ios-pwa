@@ -22,6 +22,7 @@ import {
   worstCaseCvdContrast,
 } from '../contrast';
 import { getNeuralVoiceId } from '../audioExportService';
+import { highlightKey, setRangeHighlight } from '../highlightStore';
 import { injectPngDescription } from '../pngMetadata';
 import { composeShareText } from '../shareService';
 import {
@@ -182,5 +183,26 @@ describe('TTS voice gender and ALL-CAPS normalization', () => {
     expect(getNeuralVoiceId('es', 'male')).toBe('es_ES-davefx-medium');
     expect(getNeuralVoiceId('pt', 'male')).toBe('pt_BR-faber-medium');
     expect(getNeuralVoiceId('pt', 'female')).toBe('pt_BR-edresson-low');
+  });
+
+  it('applies and removes 4-color highlights across single verses and ranges', () => {
+    let map = setRangeHighlight({}, 43, 3, 16, 18, 'yellow');
+    expect(map[highlightKey(43, 3, 16)]).toBe('yellow');
+    expect(map[highlightKey(43, 3, 17)]).toBe('yellow');
+    expect(map[highlightKey(43, 3, 18)]).toBe('yellow');
+
+    map = setRangeHighlight(map, 43, 3, 17, 17, 'pink');
+    expect(map[highlightKey(43, 3, 17)]).toBe('pink');
+
+    map = setRangeHighlight(map, 19, 23, 1, 2, 'green');
+    map = setRangeHighlight(map, 19, 23, 3, 4, 'blue');
+    expect(map[highlightKey(19, 23, 1)]).toBe('green');
+    expect(map[highlightKey(19, 23, 3)]).toBe('blue');
+
+    map = setRangeHighlight(map, 43, 3, 16, 18, null);
+    expect(map[highlightKey(43, 3, 16)]).toBeUndefined();
+    expect(map[highlightKey(43, 3, 17)]).toBeUndefined();
+    expect(map[highlightKey(43, 3, 18)]).toBeUndefined();
+    expect(map[highlightKey(19, 23, 1)]).toBe('green');
   });
 });
