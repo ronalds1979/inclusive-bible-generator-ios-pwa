@@ -101,6 +101,8 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     share_verses_text_btn: 'Share',
     share_card_short_btn: 'Card',
     verses_copied_toast: 'Selected verses copied!',
+    dyslexia_ui_title: 'Dyslexia-Friendly Mode',
+    dyslexia_ui_subtitle: 'Uses Lexend font, wider spacing, and soft low-glare cream surfaces.',
   },
   'pt-BR': {
     app_title: 'Bíblia Inclusiva',
@@ -184,6 +186,8 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     share_verses_text_btn: 'Compartilhar',
     share_card_short_btn: 'Card',
     verses_copied_toast: 'Versículos copiados!',
+    dyslexia_ui_title: 'Modo Amigável para Dislexia',
+    dyslexia_ui_subtitle: 'Usa fonte Lexend, maior espaçamento entre letras/palavras e fundo creme suave.',
   },
   es: {
     app_title: 'Biblia Inclusiva',
@@ -268,6 +272,8 @@ const PWA_EXTRA_STRINGS: Record<'en' | 'pt-BR' | 'es', Record<string, string>> =
     share_verses_text_btn: 'Compartir',
     share_card_short_btn: 'Tarjeta',
     verses_copied_toast: '¡Versículos copiados!',
+    dyslexia_ui_title: 'Modo Apto para Dislexia',
+    dyslexia_ui_subtitle: 'Usa fuente Lexend, mayor espaciado entre letras/palabras y fondo crema suave.',
   },
 };
 

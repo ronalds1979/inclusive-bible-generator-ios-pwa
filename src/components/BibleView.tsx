@@ -483,7 +483,7 @@ export function BibleView({
         </h2>
 
         <div
-          className="space-y-2"
+          className="bible-reader-text space-y-2"
           style={{
             fontFamily: "'Lora', Georgia, serif",
             fontSize: `${fontSizePx}px`,

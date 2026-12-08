@@ -5,6 +5,7 @@ import {
   Languages,
   Moon,
   Sun,
+  Type,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -21,6 +22,8 @@ interface AppHeaderProps {
   onToggleHighContrast: () => void;
   isColorBlindUi: boolean;
   onToggleColorBlindUi: () => void;
+  isDyslexiaFriendly: boolean;
+  onToggleDyslexiaFriendly: () => void;
   isOnline: boolean;
   cachedChapterCount: number;
 }
@@ -40,6 +43,8 @@ export function AppHeader({
   onToggleHighContrast,
   isColorBlindUi,
   onToggleColorBlindUi,
+  isDyslexiaFriendly,
+  onToggleDyslexiaFriendly,
   isOnline,
   cachedChapterCount,
 }: AppHeaderProps) {
@@ -119,7 +124,7 @@ export function AppHeader({
             aria-label={t(uiLang, 'accessibility_settings_tooltip')}
             title={t(uiLang, 'accessibility_settings_tooltip')}
             className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
-              isHighContrast || isColorBlindUi
+              isHighContrast || isColorBlindUi || isDyslexiaFriendly
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-text)]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
             }`}
@@ -227,6 +232,50 @@ export function AppHeader({
                         <span
                           className={`block h-4 w-4 rounded-full bg-white transition-transform ${
                             isColorBlindUi ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isDyslexiaFriendly}
+                    onClick={onToggleDyslexiaFriendly}
+                    className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-left transition hover:opacity-95"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <Type className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+                      <div>
+                        <p className="text-xs font-semibold text-[var(--text-primary)]">
+                          {t(uiLang, 'dyslexia_ui_title')}
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
+                          {t(uiLang, 'dyslexia_ui_subtitle')}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          isDyslexiaFriendly
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                            : 'bg-slate-400/25 text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {isDyslexiaFriendly ? t(uiLang, 'toggle_on_label') : t(uiLang, 'toggle_off_label')}
+                      </span>
+                      <span
+                        className={`h-5 w-9 rounded-full p-0.5 transition ${
+                          isDyslexiaFriendly
+                            ? 'bg-[var(--accent-primary)]'
+                            : 'bg-slate-400/50'
+                        }`}
+                      >
+                        <span
+                          className={`block h-4 w-4 rounded-full bg-white transition-transform ${
+                            isDyslexiaFriendly ? 'translate-x-4' : 'translate-x-0'
                           }`}
                         />
                       </span>

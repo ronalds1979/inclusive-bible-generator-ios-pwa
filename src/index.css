@@ -145,6 +145,35 @@
   box-shadow: none;
 }
 
+/* Dyslexia-Friendly Reading Mode: Lexend font, wider spacing, soft low-glare cream tint */
+.dyslexia-friendly:not(.dark):not(.high-contrast) {
+  --bg-page: #FAF6EC;
+  --bg-surface: #FFFDF7;
+  --bg-subtle: #F3ECD8;
+  --text-primary: #1F2421;
+  --text-secondary: #434B46;
+  --border-subtle: #DFD5BC;
+}
+
+.dyslexia-friendly body {
+  font-family: 'Lexend', 'AtkinsonHyperlegible', system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  word-spacing: 0.14em;
+  line-height: 1.65;
+}
+
+.dyslexia-friendly .bible-reader-text {
+  font-family: 'Lexend', 'AtkinsonHyperlegible', system-ui, sans-serif !important;
+  letter-spacing: 0.045em;
+  word-spacing: 0.16em;
+  line-height: 1.9 !important;
+}
+
+.dyslexia-friendly .bible-reader-text > button {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
 html,
 body {
   background-color: var(--bg-page);

@@ -66,6 +66,7 @@ interface SavedPrefs {
   isDark: boolean;
   isHighContrast: boolean;
   isColorBlindUi: boolean;
+  isDyslexiaFriendly: boolean;
   aspectRatio: AspectRatioKey;
   style: VerseTextStyleOptions;
   fontSize: number;
@@ -102,6 +103,7 @@ function loadSavedPrefs(): SavedPrefs {
       window.matchMedia('(prefers-color-scheme: dark)').matches,
     isHighContrast: false,
     isColorBlindUi: false,
+    isDyslexiaFriendly: false,
     aspectRatio: '1:1',
     style: DEFAULT_STYLE_OPTIONS,
     fontSize: 40,
@@ -135,6 +137,9 @@ export default function App() {
   );
   const [isColorBlindUi, setIsColorBlindUi] = useState<boolean>(
     initial.isColorBlindUi,
+  );
+  const [isDyslexiaFriendly, setIsDyslexiaFriendly] = useState<boolean>(
+    initial.isDyslexiaFriendly,
   );
 
   const [mainTab, setMainTab] = useState<'bible' | 'share'>('bible');
@@ -207,6 +212,7 @@ export default function App() {
     root.classList.toggle('dark', isDark);
     root.classList.toggle('high-contrast', isHighContrast);
     root.classList.toggle('cvd-friendly', isColorBlindUi);
+    root.classList.toggle('dyslexia-friendly', isDyslexiaFriendly);
     root.lang =
       uiLang.startsWith('English')
         ? 'en'
@@ -218,11 +224,13 @@ export default function App() {
       ? isHighContrast
         ? '#0A0A0A'
         : '#131C31'
-      : '#FFFFFF';
+      : isDyslexiaFriendly && !isHighContrast
+        ? '#FFFDF7'
+        : '#FFFFFF';
     document
       .querySelectorAll('meta[name="theme-color"]')
       .forEach((meta) => meta.setAttribute('content', surfaceHex));
-  }, [isDark, isHighContrast, isColorBlindUi, uiLang]);
+  }, [isDark, isHighContrast, isColorBlindUi, isDyslexiaFriendly, uiLang]);
 
   // Persist user preferences
   useEffect(() => {
@@ -234,6 +242,7 @@ export default function App() {
         isDark,
         isHighContrast,
         isColorBlindUi,
+        isDyslexiaFriendly,
         aspectRatio,
         style,
         fontSize,
@@ -251,6 +260,7 @@ export default function App() {
     isDark,
     isHighContrast,
     isColorBlindUi,
+    isDyslexiaFriendly,
     aspectRatio,
     style,
     fontSize,
@@ -746,6 +756,8 @@ export default function App() {
         onToggleHighContrast={() => setIsHighContrast((h) => !h)}
         isColorBlindUi={isColorBlindUi}
         onToggleColorBlindUi={() => setIsColorBlindUi((c) => !c)}
+        isDyslexiaFriendly={isDyslexiaFriendly}
+        onToggleDyslexiaFriendly={() => setIsDyslexiaFriendly((d) => !d)}
         isOnline={isOnline}
         cachedChapterCount={cachedChapterCount}
       />
